@@ -97,3 +97,13 @@ test('first frame after a suspended tab cannot complete a timed set',()=>{
  assert.equal(v.stage,'paused');assert.equal(v.snapshot.hold.heldMs,1000)
  assert.equal(h.flow.sessions.length,0)
 })
+test('export/import preserves units and merges IDs without duplicates',async()=>{
+ const {buildHistoryExport,importHistoryExport}=await import('../src/historyExport.ts')
+ const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
+ const s={id:'import-1',exercise:'russian_twist',twistCountUnit:'sides',endedAt:Date.now(),durationMs:10000,repCount:12,attemptCount:12,records:[]}
+ const text=JSON.stringify(buildHistoryExport([s]))
+ assert.equal(importHistoryExport(text)[0].repCount,12)
+ assert.equal(importHistoryExport(text).length,1)
+ assert.throws(()=>importHistoryExport('{"format":"unknown","sessions":[]}'))
+ assert.equal(importHistoryExport(text).length,1)
+})

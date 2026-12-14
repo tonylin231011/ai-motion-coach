@@ -1,5 +1,7 @@
 # AI Motion Coach 工作约定
 
+用户于 2026-12-14 改为 GitHub Pages 托管，停止腾讯云部署。当前交付流程为测试与构建、同步 GitHub main、等待 Pages Actions 发布成功、验证 https://tonylin231011.github.io/ai-motion-coach/。下列 CloudBase 流程仅作历史记录，不再执行。不得将本机记录、同步密钥或凭据提交到仓库。
+
 用户于 2026-09-30 明确授权：今后完成 AI Motion Coach 更新后，验证通过即发布到现有手机测试站点，再同步 GitHub；不要把仅本地修改或仅上传仓库当作已发布。
 
 ## 更新交付顺序

@@ -133,3 +133,4 @@ body { background:#F5F7F2; }
 .b2 .hold-score>strong {font-size:clamp(54px,18vw,86px);letter-spacing:-.04em}
 .b2 .hold-totals>div {padding:14px 8px;text-align:center}
 .b2 .hold-totals strong {font-size:clamp(20px,6vw,30px)}
+.history-import {display:grid;gap:8px;margin-top:18px;font-size:14px}.history-import input {max-width:100%;min-height:44px}

@@ -1,4 +1,17 @@
 import type { Session } from './history'
+import { normalizeHistory, mergeHistory, saveSession } from './history'
+
+export function importHistoryExport(text: string) {
+  const data = JSON.parse(text)
+  if (data?.format !== 'ai-motion-coach-history' || data.schemaVersion !== 1 || !Array.isArray(data.sessions))
+    throw Error('请选择动作教练导出的 JSON 记录文件')
+  const sessions = normalizeHistory(data.sessions)
+  if (sessions.length !== data.sessions.length) throw Error('文件中有无效记录，导入已取消')
+  const merged = mergeHistory(sessions)
+  // Notify the existing sync worker once, using the original stable record ID.
+  if (merged.length) saveSession(merged[0])
+  return merged
+}
 
 function localDate(timestamp: number) {
   const date = new Date(timestamp)

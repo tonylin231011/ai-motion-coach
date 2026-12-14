@@ -9,7 +9,7 @@ import { HoldToFinish } from './HoldToFinish'
 import { useWorkout } from './useWorkout'
 import { EXERCISE_NAMES, isTimedExercise, type Exercise } from './types'
 import { duration, readHistory, type Session } from './history'
-import { downloadHistoryExport } from './historyExport'
+import { downloadHistoryExport, importHistoryExport } from './historyExport'
 import { readDraft, saveDraft, type WorkoutDraft } from './localWorkout'
 import { deltaLabel, previousSession, quality, recommendation, QUALITY_NOTE, type TrainingPlan } from './workoutMetrics'
 const GROUPS:{name:string;exercises:Exercise[]}[]=[{name:'腿部',exercises:['squat','wall_sit']},{name:'核心',exercises:['plank','reverse_crunch','russian_twist']},{name:'上肢',exercises:['pushup','dumbbell_curl']}]
@@ -67,7 +67,14 @@ export default function CoachAppV2(){
       <section className="settings-card"><h3>教练语音</h3><div className="setting-actions"><button className="secondary" onClick={coach.toggleVoice} aria-pressed={coach.voiceEnabled}>语音：{coach.voiceEnabled?'开':'关'}</button><button className="secondary" onClick={coach.testVoice}>试听</button></div><p role="status">{coach.voiceStatus}</p></section>
       <div ref={syncArea}><SyncPanel onSynced={()=>setHistory(readHistory())} onStatusChange={setSyncStatus} disabled={running||coach.loading}/></div>
       <section className="settings-card"><h3>训练目标</h3><label className="weekly-goal">每周训练天数<select value={weeklyTarget} onChange={e=>{const value=Number(e.target.value);try{localStorage.setItem('motion-coach.week-goal.v2',String(value));setWeeklyTarget(value)}catch{setNotice('暂时无法保存本机目标')}}}>{[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n} 天</option>)}</select></label><p>这是可调整的记录目标，不是个性化运动处方。</p></section>
-      <section className="settings-card"><h3>数据与隐私</h3><p>画面仅在本机识别，不会上传。回放只保留在当前浏览器；统计记录沿用原有云端同步。</p><button className="secondary" onClick={exportHistory} disabled={!history.length}><Icon name="export"/>导出全部训练记录</button><p>{QUALITY_NOTE}</p></section>
+      <section className="settings-card"><h3>数据与隐私</h3><p>画面仅在本机识别，不会上传。换网址后，先在旧站导出记录，再在这里导入。GitHub Pages 仅托管网页，云端备份需要另外配置可用的同步服务。</p><button className="secondary" onClick={exportHistory} disabled={!history.length}><Icon name="export"/>导出全部训练记录</button>
+        <label className="history-import">导入训练记录<input type="file" accept=".json,application/json" onChange={async e=>{
+          const input=e.currentTarget,file=input.files?.[0];if(!file)return
+          try{if(file.size>20*1024*1024)throw Error('文件超过 20MB，请分批导入')
+            const merged=importHistoryExport(await file.text());setHistory(merged);setNotice('已导入并按记录编号去重，现有 '+merged.length+' 条记录')}
+          catch(error){setNotice(error instanceof Error?error.message:'导入失败，请检查文件')}
+          finally{input.value=''}
+        }}/></label><p>{QUALITY_NOTE}</p></section>
       {notice&&<p className="notice" role="status">{notice}</p>}
     </section>
     {summary&&<WorkoutSummary draft={summary} history={history} saved={summarySaved} onSave={save} onDone={()=>{setSummary(null);coach.clear();setPage('history')}} error={saveError||coach.error}/>}

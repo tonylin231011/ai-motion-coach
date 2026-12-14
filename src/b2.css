@@ -126,3 +126,10 @@ body { background:#F5F7F2; }
 @media(max-height:700px) and (orientation:portrait){.b2 .flow-overlay {padding:155px 12px 80px;gap:5px;}.b2 .flow-overlay>strong {font-size:20px;}.b2 .flow-overlay>p {font-size:12px;}}
 .b2 .depth-meter {bottom:85px;}
 .b2 .timer-only-message {z-index:2;background:#e6ece1;color:#101411;padding:160px 12px 90px;}.b2 .timer-only-message small {color:#5A655E;}.b2 .timer-only-message .exercise-icon {color:#101411;}
+.b2 .training-metrics {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.b2 .voice-toggle[aria-pressed=false] {position:relative}
+.b2 .voice-toggle[aria-pressed=false]::after {content:"";position:absolute;width:26px;height:2px;transform:rotate(-45deg);background:#101411;box-shadow:0 0 0 2px #fff}
+
+.b2 .hold-score>strong {font-size:clamp(54px,18vw,86px);letter-spacing:-.04em}
+.b2 .hold-totals>div {padding:14px 8px;text-align:center}
+.b2 .hold-totals strong {font-size:clamp(20px,6vw,30px)}

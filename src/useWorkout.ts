@@ -41,6 +41,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
   const publish=useCallback((next:FlowView,t:number)=>{
     const controller=flow.current,current=draft.current;if(!controller||!current)return
     setView(next)
+    if(next.stage==='paused')pendingRules.current.clear()
     if(next.stage==='active'&&['knees-in','lean'].includes(next.feedback.key))pendingRules.current.add(next.feedback.key)
     const completed=controller.sessions.length>storedGroups.current
     const records=completed?controller.sessions.at(-1)!.records:controller.latestRecords()
@@ -73,7 +74,9 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
       finishQueued.current=true;current.sessions=[...controller.sessions]
       try{storeDraft(current)}catch{setError('总结未能缓存，请保持页面打开并点击保存重试')}
       teardown()
-      void persist.current.finally(()=>callback.current({...current,sessions:[...current.sessions]},true))
+      // A blocked IndexedDB write must not hold the save screen hostage.
+      void Promise.race([persist.current,new Promise(resolve=>setTimeout(resolve,1200))])
+        .then(()=>callback.current({...current,sessions:[...current.sessions]},true))
     }
   },[announce,teardown])
   const init=(exercise:Exercise,plan:TrainingPlan,timerOnly:boolean)=>{
@@ -81,6 +84,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     draft.current={id:crypto.randomUUID(),exercise,plan:{...plan},sessions:[],createdAt:Date.now(),replayIds:[],ruleCounts:{}}
     storedGroups.current=0;seenRecords.current=0;pendingRules.current.clear();persist.current=Promise.resolve();finishQueued.current=false;spokenEvent.current='';countdownVoice.current=''
     active.current=true;setReplayStatus(timerOnly?'纯计时模式没有镜头回放':'回放仅保存在本机');setError('')
+    setLuminance(null);setAnchor(null)
     if(!timerOnly)buffer.current=new ReplayBuffer()
     if(timerOnly)flow.current.manualStart(performance.now())
     setView(flow.current.view(performance.now()))
@@ -130,10 +134,29 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     }catch(e){teardown();setError(`启动失败：${e instanceof Error?e.message:'请检查相机权限'}`)}finally{starting.current=false;setLoading(false)}
   }
   useEffect(()=>{const timer=setInterval(()=>{if(active.current&&flow.current){const t=performance.now();publish(flow.current.tick(t),t)}},200)
-    const hide=()=>{if(document.hidden&&active.current){flow.current?.pause(performance.now(),'切到后台，训练已暂停');audioRef.current?.pause()}}
+    const hide=()=>{if(document.hidden&&active.current&&flow.current){const now=performance.now();flow.current.pause(now,'切到后台，训练已暂停');publish(flow.current.view(now),now);audioRef.current?.pause()}}
     document.addEventListener('visibilitychange',hide)
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',hide);teardown()}
   },[publish,teardown])
+  // Keep the screen awake only while the training page is open.
+  const inSession=!!view&&view.stage!=='summary'
+  useEffect(()=>{
+    if(!inSession||!navigator.wakeLock)return
+    let lock:WakeLockSentinel|undefined,closed=false,requesting=false
+    async function acquire(){
+      if(closed||document.hidden||requesting||(lock&&!lock.released))return
+      requesting=true
+      try{
+        const next=await navigator.wakeLock.request('screen')
+        if(closed||document.hidden)await next.release()
+        else lock=next
+      }catch{/* Power saving or browser policy may prevent a screen lock. */}
+      finally{requesting=false}
+    }
+    void acquire()
+    document.addEventListener('visibilitychange',acquire)
+    return()=>{closed=true;document.removeEventListener('visibilitychange',acquire);void lock?.release().catch(()=>{})}
+  },[inSession])
   const action=(fn:(f:WorkoutFlow,t:number)=>void)=>{const f=flow.current;if(!f)return;const t=performance.now();fn(f,t);publish(f.view(t),t)}
   return {videoRef,canvasRef,audioRef,view,loading,error,luminance,anchor,voiceEnabled,voiceStatus,replayStatus,start,timerOnly:flow.current?.timerOnly??false,
     toggleVoice:()=>{enabled.current=!enabled.current;setVoiceEnabled(enabled.current);announce(enabled.current?'on':'off',true)},testVoice:()=>announce('test',true),

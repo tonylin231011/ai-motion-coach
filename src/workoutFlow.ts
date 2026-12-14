@@ -23,7 +23,7 @@ export function mergeStats(parts: Stats[], exercise: Exercise, target: number): 
   for(const p of parts){merged.repCount+=p.repCount;merged.attemptCount+=p.attemptCount;merged.records.push(...p.records)}
   if(exercise==='dumbbell_curl') merged.armCounts={left:parts.reduce((n,p)=>n+(p.armCounts?.left??0),0),right:parts.reduce((n,p)=>n+(p.armCounts?.right??0),0)}
   if(isTimedExercise(exercise)) merged.hold={heldMs:parts.reduce((n,p)=>n+(p.hold?.heldMs??0),0),bestMs:Math.max(0,...parts.map(p=>p.hold?.bestMs??0)),breaks:parts.reduce((n,p)=>n+(p.hold?.breaks??0),0),timerMode:parts.find(p=>p.hold)?.hold?.timerMode??'assisted'}
-  if(exercise==='wall_sit') {const sets=parts.flatMap(p=>p.wallSit?.sets??[]);merged.wallSit={targetMs:target*1000,sets,completedSets:sets.filter(s=>s.completed).length,currentMs:0};merged.repCount=merged.wallSit.completedSets;merged.attemptCount=sets.length}
+  if(exercise==='wall_sit') {const sets=parts.flatMap(p=>p.wallSit?.sets??[]);merged.wallSit={targetMs:target*1000,sets,completedSets:sets.filter(s=>s.completed).length,currentMs:parts.at(-1)?.wallSit?.currentMs??0};merged.repCount=merged.wallSit.completedSets;merged.attemptCount=sets.length}
   return merged
 }
 
@@ -46,7 +46,9 @@ export class WorkoutFlow {
   private previousCenter: {x:number;y:number}|null=null
   private previousPoints: Landmarks|null=null
   private preparationFrames: {l:Landmarks;t:number;width:number;height:number}[]=[]
-  private groupStart=0
+  private segmentStart=0
+  private activeMs=0
+  private elapsed(t:number){return this.activeMs+(this.stage==='active'?Math.max(0,t-this.segmentStart):0)}
   private groupId=''
   private hasStarted=false
   private lastRecordCount=0
@@ -58,13 +60,16 @@ export class WorkoutFlow {
     this.detector=makeDetector(exercise,plan.target,timerOnly);this.preview=makeDetector(exercise,plan.target,timerOnly)
   }
   private stats(){return mergeStats([...this.parts,this.detector.getStats()],this.exercise,this.plan.target)}
-  private collect(t:number){
-    if(this.detector instanceof PlankDetector)this.detector.setRunning(false,t)
-    if(this.detector instanceof WallSitDetector)this.detector.finish(t)
+  private collect(t:number,interrupted=false){
+    if(this.stage!=='active')return
+    this.activeMs=this.elapsed(t)
+    this.segmentStart=t
+    if(this.detector instanceof PlankDetector)interrupted?this.detector.setRunning(false,t):this.detector.tick(t)
+    if(this.detector instanceof WallSitDetector)interrupted?this.detector.setRunning(false,t):this.detector.finish(t)
     this.parts.push(this.detector.getStats());this.detector=makeDetector(this.exercise,this.plan.target,this.timerOnly)
   }
   pause(t:number,reason='训练已暂停，准备好后继续'){
-    if(this.stage==='active'){this.collect(t);this.pauseReason=reason;this.stage='paused';this.miss='暂停前未完整完成的动作不补计'}
+    if(this.stage==='active'){this.collect(t,true);this.pauseReason=reason;this.stage='paused';this.miss='暂停前未完整完成的动作不补计'}
     else if(this.stage==='countdown'||this.stage==='ready'){this.stage='paused';this.pauseReason=reason}
     else return
     this.manualCountdown=false;this.stableSince=null;this.readyAt=0
@@ -80,15 +85,16 @@ export class WorkoutFlow {
       for(const frame of this.preparationFrames)this.detector.update(frame.l,frame.t,frame.width,frame.height)
       if(this.detector.getStats().attemptCount)this.detector=makeDetector(this.exercise,this.plan.target,this.timerOnly)
     }
-    if(!this.hasStarted){this.groupStart=t;this.groupId=this.id();this.hasStarted=true}
+    this.segmentStart=t
+    if(!this.hasStarted){this.activeMs=0;this.groupId=this.id();this.hasStarted=true}
     if(this.detector instanceof PlankDetector||this.detector instanceof WallSitDetector)this.detector.setRunning(true,t)
-    this.stage='active';this.absentSince=null;this.lastFrame=t;this.lastRecordCount=this.stats().records.length
+    this.stage='active';this.lastTick=t;this.absentSince=null;this.lastFrame=t;this.lastRecordCount=this.stats().records.length
   }
   private closeGroup(t:number){
     if(!this.hasStarted)return
     this.collect(t)
     const stats=mergeStats(this.parts,this.exercise,this.plan.target)
-    this.sessions.push({id:this.groupId,exercise:this.exercise,endedAt:this.wallNow(),durationMs:Math.max(0,t-this.groupStart),...stats,
+    this.sessions.push({id:this.groupId,exercise:this.exercise,endedAt:this.wallNow(),durationMs:this.activeMs,...stats,
       ...(this.exercise==='dumbbell_curl'?{curlCountUnit:'arm_reps' as const}:{}),...(this.exercise==='russian_twist'?{twistCountUnit:'sides' as const}:{}),...(!isTimedExercise(this.exercise)&&this.exercise!=='squat'?{countMode:'completed' as const}:{})})
     this.revision++;this.parts=[];this.hasStarted=false;this.lastRecordCount=0;this.miss='暂无未计动作'
   }
@@ -102,6 +108,8 @@ export class WorkoutFlow {
   tick(t:number){
     // A suspended page cannot silently accumulate a long static hold.
     if(this.lastTick && t-this.lastTick>1500 && this.stage==='active')this.pause(this.lastTick,'画面已中断，训练自动暂停')
+    if(this.stage==='countdown' && this.lastTick && t-this.lastTick>1500)
+      this.pause(this.lastTick,'倒数已中断，准备好后继续')
     this.lastTick=t
     if(this.stage==='rest'&&t>=this.restUntil)this.nextAfterRest()
     if(this.stage==='countdown'&&t>=this.readyAt){
@@ -115,6 +123,9 @@ export class WorkoutFlow {
     return this.view(t)
   }
   frame(l:Landmarks,t:number,width:number,height:number,luminance:number|null){
+    // Stop before detector.update can credit a suspended camera frame.
+    if(this.stage==='active' && this.lastTick && t-this.lastTick>1500)
+      this.pause(this.lastTick,'画面已中断，训练自动暂停')
     this.lastFrame=t
     if(this.stage==='summary')return this.view(t)
     if(this.stage==='active')this.snapshot=this.detector.update(l,t,width,height)
@@ -145,8 +156,9 @@ export class WorkoutFlow {
   view(t:number):FlowView {
     const stats=this.stats()
     const snapshot={...this.snapshot,...stats}
+    if(this.stage==='paused' && snapshot.wallSit) snapshot.wallSit.currentMs=snapshot.wallSit.sets.at(-1)?.heldMs??0
     const feedback=this.stage==='paused'?{...this.feedback,key:'paused',text:this.pauseReason,severity:'stop' as const}:this.feedback
-    return {stage:this.stage,group:Math.min(this.plan.sets,this.sessions.length+1),countdown:Math.max(1,Math.ceil((this.readyAt-t)/1000)),remainingRest:Math.max(0,Math.ceil((this.restUntil-t)/1000)),snapshot,feedback,elapsed:this.hasStarted?Math.max(0,t-this.groupStart):0,lastMiss:this.miss,completed:this.sessions.length,revision:this.revision}
+    return {stage:this.stage,group:Math.min(this.plan.sets,this.sessions.length+1),countdown:Math.max(1,Math.ceil((this.readyAt-t)/1000)),remainingRest:Math.max(0,Math.ceil((this.restUntil-t)/1000)),snapshot,feedback,elapsed:this.hasStarted?this.elapsed(t):0,lastMiss:this.miss,completed:this.sessions.length,revision:this.revision}
   }
   latestRecords():RepRecord[]{return this.stats().records}
   get currentId(){return this.groupId}

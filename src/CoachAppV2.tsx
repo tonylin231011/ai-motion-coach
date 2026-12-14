@@ -12,7 +12,6 @@ import { duration, readHistory, type Session } from './history'
 import { downloadHistoryExport } from './historyExport'
 import { readDraft, saveDraft, type WorkoutDraft } from './localWorkout'
 import { deltaLabel, previousSession, quality, recommendation, QUALITY_NOTE, type TrainingPlan } from './workoutMetrics'
-
 const GROUPS:{name:string;exercises:Exercise[]}[]=[{name:'腿部',exercises:['squat','wall_sit']},{name:'核心',exercises:['plank','reverse_crunch','russian_twist']},{name:'上肢',exercises:['pushup','dumbbell_curl']}]
 const angleLabel=(e:Exercise)=>e==='russian_twist'?'正面拍摄':'侧面拍摄'
 function syncDisplay(text:string){
@@ -22,7 +21,6 @@ function syncDisplay(text:string){
   return {label:'',kind:text.startsWith('云端已同步')?'ok':'local',retry:false}
 }
 function localGoal(){try{return Math.max(1,Math.min(7,Number(localStorage.getItem('motion-coach.week-goal.v2'))||5))}catch{return 5}}
-
 export default function CoachAppV2(){
   const [history,setHistory]=useState(readHistory),[exercise,setExercise]=useState<Exercise>('squat')
   const [page,setPage]=useState<'train'|'history'|'settings'>('train'),[planOverride,setPlanOverride]=useState<TrainingPlan|null>(null)
@@ -33,7 +31,7 @@ export default function CoachAppV2(){
   const previous=previousSession(history,exercise),previousQuality=previous?quality([previous]).percent:null
   const coach=useWorkout((draft,finished)=>{setPending(draft);if(finished){setSummary(draft);setSummarySaved(false);setSaveError('');window.scrollTo(0,0)}})
   const view=coach.view,running=!!view&&view.stage!=='summary',timed=isTimedExercise(exercise),sync=syncDisplay(syncStatus)
-  const choose=(kind:Exercise)=>{setExercise(kind);setPlanOverride(null)}
+  const choose=(kind:Exercise)=>{setExercise(kind);setPlanOverride(null);window.scrollTo({top:0,behavior:'smooth'})}
   const begin=(timerOnly=false)=>{if(pending){setSummary(pending);setSummarySaved(false);return}void coach.start(exercise,plan,timerOnly)}
   const retrySync=()=>{
     const buttons=[...(syncArea.current?.querySelectorAll('button')??[])]
@@ -52,14 +50,15 @@ export default function CoachAppV2(){
   const overview=historyOverview(history,new Date(),weeklyTarget)
   const records=view?.snapshot.records??[]
   const liveQuality=records.length?Math.round(records.filter(r=>r.valid&&!r.issue).length/records.length*100):null
-  const ringValue=view?.stage==='rest'?view.remainingRest:view?.stage==='countdown'?view.countdown:timed?Math.floor((view?.snapshot.hold?.heldMs??0)/1000):view?.snapshot.repCount??0
+  const holdMs=exercise==='wall_sit'?view?.snapshot.wallSit?.currentMs:view?.snapshot.hold?.heldMs
+  const ringValue=view?.stage==='rest'?view.remainingRest:view?.stage==='countdown'?view.countdown:timed?Math.floor((holdMs??0)/1000):view?.snapshot.repCount??0
   const ringTarget=view?.stage==='rest'?plan.restSeconds:view?.stage==='countdown'?3:plan.target
-  const ringLabel=view?.stage==='rest'?'休息倒计时 · 秒':view?.stage==='countdown'?'准备倒计时 · 秒':`${timed?'保持秒数':exercise==='squat'?'有效':'完成'} · 目标 ${plan.target}${timed?' 秒':''}`
+  const ringLabel=view?.stage==='rest'?'休息倒计时 · 秒':view?.stage==='countdown'?'准备倒计时 · 秒':`${timed?(exercise==='wall_sit'?'连续':'累计'):exercise==='squat'?'有效':'完成'} · 目标 ${plan.target}${timed?' 秒':''}`
   const mutatePlan=(patch:Partial<TrainingPlan>)=>setPlanOverride({...plan,...patch})
   return <main className={`app-shell v2 b2 ${running?'is-training':'is-idle'} ${summary?'summary-mode':''}`}>
     <audio ref={coach.audioRef} preload="auto" src={`${import.meta.env.BASE_URL}voice/test.mp3`} />
     <header className="topbar" hidden={!!summary}>
-      <>{running&&<button className="training-back" aria-label="返回并暂停训练" onClick={coach.pause}><Icon name="arrow"/></button>}<h1>{running?`${EXERCISE_NAMES[exercise]} · 第 ${view.group}/${plan.sets} 组`:<><small>本周 · {overview.weekDays} / {weeklyTarget} 天</small><span>{page==='train'?'今日训练':'AI 动作教练'}</span></>}</h1></>
+      <>{running&&<button className="training-back" aria-label={view.stage==='ready'&&!view.completed&&!view.elapsed?'返回动作选择':'暂停训练'} onClick={()=>{if(view.stage==='ready'&&!view.completed&&!view.elapsed){coach.clear();return}coach.pause()}}><Icon name="arrow"/></button>}<h1>{running?`${EXERCISE_NAMES[exercise]} · 第 ${view.group}/${plan.sets} 组`:<><small>本周 · {overview.weekDays} / {weeklyTarget} 天</small><span>{page==='train'?'今日训练':'AI 动作教练'}</span></>}</h1></>
       {running?<button className="voice-toggle" onClick={coach.toggleVoice} aria-pressed={coach.voiceEnabled}><Icon name="sound"/>语音{coach.voiceEnabled?'开':'关'}</button>:<div className="sync-status-mini"><button className={`sync-dot-button ${sync.kind}`} title={syncStatus} aria-label={syncStatus} disabled={coach.loading} onClick={()=>setPage('settings')}><span className="sync-dot"/>{sync.label&&<span>{sync.label}</span>}</button>{sync.retry&&<button className="sync-retry" disabled={sync.kind==='busy'} onClick={retrySync}>重试</button>}</div>}
     </header>
     {/* Always mounted: moving UI must not change the existing sync worker lifecycle. */}
@@ -78,13 +77,13 @@ export default function CoachAppV2(){
         <WeekStrip history={history}/>
         {pending&&<div className="notice"><p>上次还有 {pending.sessions.length} 组总结待保存。</p><button onClick={()=>{setSummary(pending);setSummarySaved(false)}}>继续上次总结</button></div>}
         <section className="recommendation" aria-label="今日建议"><p>今日建议</p><div className="suggestion-pose"><ExerciseIcon exercise={exercise}/></div><h3>{EXERCISE_NAMES[exercise]}</h3><div className="plan-amount">{plan.sets} × {plan.target} {timed?'秒':'次'}</div><p>上次标准率 {previousQuality===null?'未评估':previousQuality+'%'}<br/>今日目标 {timed?`每组保持 ${plan.target} 秒`:previousQuality===null?'先完成可控动作':`标准率 ${Math.min(95,previousQuality+5)}%`}</p><div className="camera-tags"><span>{angleLabel(exercise)}</span><span>距离约 2 米</span><span>手机与腰同高</span></div><p className="rest-note">组间休息 {plan.restSeconds} 秒</p><div className="recommendation-bottom"><button className="recommendation-start" onClick={()=>begin()} disabled={coach.loading}>{coach.loading?'准备中':'开始训练'}</button></div>
-          <details className="plan-editor"><summary>调整计划</summary><div><label>组数<input disabled={coach.loading} type="number" min="1" max="10" value={plan.sets} onChange={e=>mutatePlan({sets:Math.max(1,Math.min(10,Number(e.target.value)||1))})}/></label><label>{timed?'每组秒数':'每组次数'}<input disabled={coach.loading} type="number" min={timed?10:1} max={timed?120:100} value={plan.target} onChange={e=>mutatePlan({target:Math.max(timed?10:1,Math.min(timed?120:100,Number(e.target.value)||1))})}/></label><label>休息秒数<input disabled={coach.loading} type="number" min="10" max="180" value={plan.restSeconds} onChange={e=>mutatePlan({restSeconds:Math.max(10,Math.min(180,Number(e.target.value)||10))})}/></label></div></details>
+          <details className="plan-editor" key={exercise}><summary>调整计划</summary><div><label>组数<input disabled={coach.loading} type="number" inputMode="numeric" min="1" max="10" defaultValue={plan.sets} onBlur={e=>{e.currentTarget.value=String(plan.sets)}} onChange={e=>mutatePlan({sets:Math.max(1,Math.min(10,Math.round(Number(e.target.value))||1))})}/></label><label>{timed?'每组秒数':'每组次数'}<input disabled={coach.loading} type="number" inputMode="numeric" min={timed?10:1} max={timed?120:100} defaultValue={plan.target} onBlur={e=>{e.currentTarget.value=String(plan.target)}} onChange={e=>mutatePlan({target:Math.max(timed?10:1,Math.min(timed?120:100,Math.round(Number(e.target.value))||1))})}/></label><label>休息秒数<input disabled={coach.loading} type="number" inputMode="numeric" min="10" max="180" defaultValue={plan.restSeconds} onBlur={e=>{e.currentTarget.value=String(plan.restSeconds)}} onChange={e=>mutatePlan({restSeconds:Math.max(10,Math.min(180,Math.round(Number(e.target.value))||10))})}/></label></div></details>
         </section>
-        <RecentExercises history={history} disabled={coach.loading} onSelect={kind=>{choose(kind);window.scrollTo({top:0,behavior:'smooth'})}}/><div className="exercise-groups"><h2>全部动作</h2>{GROUPS.map(group=><section key={group.name}><h3>{group.name}</h3>{group.exercises.map(kind=><button key={kind} className="exercise-row" aria-pressed={kind===exercise} disabled={coach.loading} onClick={()=>choose(kind)}><ExerciseIcon exercise={kind}/><strong>{EXERCISE_NAMES[kind]}</strong><span>{isTimedExercise(kind)?'计时':'计次'} · {kind==='russian_twist'?'正拍':'侧拍'}{kind==='dumbbell_curl'?' · 左右分别计':''}</span></button>)}</section>)}</div>
-        {exercise==='dumbbell_curl'&&<p className="history-note">每只手各计一次，双手一轮共两次。侧面略偏正，尽量让双臂都入镜；只看清一侧时只计该手。</p>}
-        {exercise==='russian_twist'&&<p className="history-note">左一下计一次，右一下计一次，不合并为一对。</p>}
         {exercise==='wall_sit'&&<button className="timer-only-start" disabled={coach.loading} onClick={()=>begin(true)}>仅计时（无需摄像头）</button>}
         {coach.error&&<p className="error" role="alert">{coach.error}</p>}
+        <RecentExercises history={history} disabled={coach.loading} onSelect={choose}/><div className="exercise-groups"><h2>全部动作</h2>{GROUPS.map(group=><section key={group.name}><h3>{group.name}</h3>{group.exercises.map(kind=><button key={kind} className="exercise-row" aria-pressed={kind===exercise} disabled={coach.loading} onClick={()=>choose(kind)}><ExerciseIcon exercise={kind}/><strong>{EXERCISE_NAMES[kind]}</strong><span>{isTimedExercise(kind)?'计时':'计次'} · {kind==='russian_twist'?'正拍':'侧拍'}{kind==='dumbbell_curl'?' · 左右分别计':''}</span></button>)}</section>)}</div>
+        {exercise==='dumbbell_curl'&&<p className="history-note">每只手各计一次，双手一轮共两次。侧面略偏正，尽量让双臂都入镜；只看清一侧时只计该手。</p>}
+        {exercise==='russian_twist'&&<p className="history-note">左一下计一次，右一下计一次，不合并为一对。</p>}
       </>}
       <div className="camera-card" hidden={!running}>
         <div className="camera-stage">
@@ -93,14 +92,14 @@ export default function CoachAppV2(){
             {!timed&&view.stage!=='rest'&&view.stage!=='countdown'&&<><QualityStrip records={records} target={plan.target} exercise={exercise}/><p className="attempt-reason">尝试 {view.snapshot.attemptCount} · {view.lastMiss}</p></>}
           </div>}
           <div className="camera-viewport" style={{'--camera-shade':coach.luminance!==null&&coach.luminance<60?'.45':'.12'} as React.CSSProperties}><video ref={coach.videoRef} className="camera-feed" playsInline muted/><canvas ref={coach.canvasRef} className="skeleton-canvas" aria-label="人体骨架叠加层"/>
-            {running&&view?.feedback.severity==='caution'&&coach.anchor&&<div className="joint-callout" style={{left:Math.max(5,Math.min(60,coach.anchor.x))+'%',top:Math.max(5,Math.min(75,coach.anchor.y+8))+'%'}}>{view.feedback.key==='shallow'?'深度不足':view.feedback.key==='knees-in'?'膝盖对准脚尖':view.feedback.key==='lean'?'稳住躯干，减少前倾':'调整提示部位'}</div>}
+            {running&&view?.stage==='active'&&view.feedback.severity==='caution'&&coach.anchor&&<div className="joint-callout" style={{left:Math.max(5,Math.min(60,coach.anchor.x))+'%',top:Math.max(5,Math.min(75,coach.anchor.y+8))+'%'}}>{view.feedback.key==='shallow'?'深度不足':view.feedback.key==='knees-in'?'膝盖对准脚尖':view.feedback.key==='lean'?'稳住躯干，减少前倾':'调整提示部位'}</div>}
             {running&&coach.timerOnly&&<div className="timer-only-message"><ExerciseIcon exercise="wall_sit"/><p>背贴墙，脚踩稳，自然呼吸</p><small>纯计时 · 请自己确认姿势</small></div>}
-            {view&&running&&(view.stage==='countdown'||view.stage==='ready'||view.stage==='rest'||view.stage==='paused')&&<div className={`flow-overlay stage-${view.stage}`}>{(view.stage==='paused'||view.stage==='ready')&&<strong>{view.stage==='paused'?'已暂停':'准备好了吗'}</strong>}<p>{view.stage==='rest'?`第 ${view.completed} 组已完成，放松呼吸`:view.stage==='ready'?exercise==='squat'?'站姿稳定后，3–2–1 自动开始':'起始姿势稳定后，3–2–1 自动开始':view.stage==='paused'?'调整好姿势，再继续':'保持姿势'}</p>{view.stage==='ready'&&<button className="secondary" onClick={coach.manualStart}>已准备好，手动倒数</button>}{view.stage==='rest'&&<button className="secondary" onClick={coach.skipRest}>休息好了，准备下一组</button>}</div>}
-            {view&&running&&exercise==='squat'&&view.feedback.depth!==null&&<div className="depth-meter" aria-label={`深度进度 ${Math.round(view.feedback.depth*100)}%`}><span>深度</span><div><i/><b style={{top:`${view.feedback.depth*100}%`}}/></div><small>目标</small></div>}
+            {view&&running&&(view.stage==='countdown'||view.stage==='ready'||view.stage==='rest'||view.stage==='paused')&&<div className={`flow-overlay stage-${view.stage}`}>{(view.stage==='paused'||view.stage==='ready')&&<strong>{view.stage==='paused'?'已暂停':'准备好了吗'}</strong>}<p>{view.stage==='rest'?`第 ${view.completed} 组已完成，放松呼吸`:view.stage==='ready'?coach.timerOnly?'准备好后，点击下方按钮开始计时':exercise==='squat'?'站姿稳定后，3–2–1 自动开始':'起始姿势稳定后，3–2–1 自动开始':view.stage==='paused'?(exercise==='wall_sit'?'已保留本段时长，继续后重新计算连续保持':'调整好姿势，再继续'):'保持姿势'}</p>{view.stage==='ready'&&<button className="secondary" onClick={coach.manualStart}>已准备好，手动倒数</button>}{view.stage==='rest'&&<button className="secondary" onClick={coach.skipRest}>休息好了，准备下一组</button>}</div>}
+            {view&&running&&view.stage==='active'&&exercise==='squat'&&view.feedback.depth!==null&&<div className="depth-meter" aria-label={`深度进度 ${Math.round(view.feedback.depth*100)}%`}><span>深度</span><div><i/><b style={{top:`${view.feedback.depth*100}%`}}/></div><small>目标</small></div>}
           </div>
-          {view&&running&&<div className={`camera-overlay-bottom cue-${view.feedback.severity}`}><div className="coach-cue"><div><small>教练提示{view.feedback.severity==='stop'?' · 暂停检查':''}</small><strong>{view.stage==='rest'?'放松呼吸，休息结束后准备下一组':coach.timerOnly&&view.stage==='active'?'背贴墙，脚踩稳，自然呼吸':view.feedback.text}</strong></div></div></div>}
+          {view&&running&&<div className={`camera-overlay-bottom cue-${view.feedback.severity}`}><div className="coach-cue"><div><small>教练提示{view.feedback.severity==='stop'?' · 暂停检查':''}</small><strong>{view.stage==='rest'?'放松呼吸，休息结束后准备下一组':coach.timerOnly&&view.stage!=='paused'?'纯计时模式，请自行确认姿势':view.feedback.text}</strong></div></div></div>}
         </div>
-        {view&&running&&!timed&&<div className="training-metrics"><div><strong>{timed||liveQuality===null?'—':liveQuality+'%'}</strong><span>实时可见标准率</span></div><div><strong>{duration(view.elapsed)}</strong><span>用时</span></div><div><strong>{view.feedback.depth===null?'—':view.feedback.depth>=.72?'已到目标':'未到目标'}</strong><span>{timed?'保持不评分':'目标深度'}</span></div></div>}
+        {view&&running&&!timed&&view.stage!=='rest'&&<div className="training-metrics"><div><strong>{timed||liveQuality===null?'—':liveQuality+'%'}</strong><span>实时可见标准率</span></div><div><strong>{duration(view.elapsed)}</strong><span>用时</span></div>{exercise==='squat'&&<div><strong>{view.feedback.depth===null?'—':view.feedback.depth>=.72?'已到目标':'未到目标'}</strong><span>目标深度</span></div>}</div>}
         {view&&running&&<div className="training-actions"><button className="pause-action" onClick={view.stage==='paused'?coach.resume:coach.pause} disabled={view.stage==='rest'}>{view.stage==='paused'?'继续':'暂停'}</button><HoldToFinish onFinish={coach.finish}/></div>}
         {running&&<div className="voice-inline"><span role="status">{coach.voiceStatus}</span><button onClick={coach.testVoice}>试听</button></div>}
         {running&&coach.error&&<p className="error" role="alert">{coach.error}</p>}
@@ -109,4 +108,3 @@ export default function CoachAppV2(){
     {!running&&!summary&&<><p className="privacy-footer">画面仅在本机识别，不会上传</p><nav className="bottom-nav" aria-label="主导航">{(['train','history','settings'] as const).map(item=><button key={item} disabled={coach.loading} aria-current={page===item?'page':undefined} onClick={()=>{setPage(item);window.scrollTo(0,0)}}><Icon name={item}/><span>{item==='train'?'训练':item==='history'?'记录':'设置'}</span></button>)}</nav></>}
   </main>
 }
-

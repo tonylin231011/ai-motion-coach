@@ -72,3 +72,28 @@ test('calendar streak and weekly goal count local days, not sets; seven-day mean
  const now=new Date(2026,10,2,20),session=day=>({id:`s-${day}`,exercise:'squat',endedAt:+new Date(2026,10,day,12),durationMs:1000,repCount:1,attemptCount:1,records:[{valid:true,issue:null,durationMs:2000,minAngle:90}]})
  const o=historyOverview([session(2),session(2),session(1)],now,3);assert.equal(o.streak,2);assert.equal(o.weekDays,1);assert.equal(o.recentQuality.percent,100)
 })
+test('finishing a plank is not an interruption and paused time is excluded',()=>{
+ const h=harness('plank',{sets:1,target:60,restSeconds:10})
+ h.flow.manualStart(h.time());h.tick(30);h.tick(10);h.flow.pause(h.time())
+ assert.equal(h.tick(50).elapsed,1000)
+ h.flow.resume();h.flow.manualStart(h.time());h.tick(30);h.tick(20);h.flow.finish(h.time())
+ const s=h.flow.sessions[0]
+ assert.equal(s.durationMs,3000);assert.equal(s.hold.heldMs,3000)
+ assert.equal(s.hold.breaks,1);assert.equal(s.hold.bestMs,2000)
+})
+test('wall sit progress restarts after interruption while preserving total hold',()=>{
+ const h=harness('wall_sit',{sets:1,target:10,restSeconds:10},true)
+ h.flow.manualStart(h.time());h.tick(30);h.tick(60);h.flow.pause(h.time())
+ h.flow.resume();h.flow.manualStart(h.time());h.tick(30)
+ const v=h.tick(50)
+ assert.equal(v.stage,'active');assert.equal(v.snapshot.wallSit.currentMs,5000)
+ assert.equal(v.snapshot.hold.heldMs,11000)
+ h.tick(50);assert.equal(h.flow.sessions[0].hold.breaks,1);assert.equal(h.flow.sessions[0].repCount,1)
+})
+test('first frame after a suspended tab cannot complete a timed set',()=>{
+ const h=harness('plank',{sets:1,target:10,restSeconds:10})
+ h.flow.manualStart(h.time());h.tick(30);h.tick(10)
+ const v=h.flow.frame({},h.time()+60000,640,480,120)
+ assert.equal(v.stage,'paused');assert.equal(v.snapshot.hold.heldMs,1000)
+ assert.equal(h.flow.sessions.length,0)
+})

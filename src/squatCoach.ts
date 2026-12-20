@@ -69,8 +69,10 @@ export class SquatCoach {
         this.correction=''
         this.say('unclear','刚才没看清，这次先不评价。',t,true)
       }else if(cue && correction[cue]){
+        const repeated=this.correction===cue
         this.correction=cue
-        const [clip,text]=correction[cue]
+        const [clip,text]=repeated && cue==='shallow'?['shallow','还是浅了点，量力而行。']:
+          repeated && cue==='fast'?['fast','还是有点快，慢一点。']:correction[cue]
         this.say(clip,text,t,true)
       }else if(cue){
 
@@ -91,7 +93,7 @@ export class SquatCoach {
     }
     if(!moving&&!newEvent)this.uncertain=false
     if(moving && this.line?.clip==='unclear')this.line=undefined
-    return this.line && t-this.line.at<3000?this.line:undefined
+    return this.line && t-this.line.at<6000?this.line:undefined
   }
   private currentLine(){return this.line}
   private say(clip:string,text:string,t:number,priority=false){

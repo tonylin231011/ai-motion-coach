@@ -19,9 +19,9 @@ test('stale frames cannot retrigger a cue, persistent issues get a fresh reminde
  const send=fixture()
  const line=send(1,'shallow',1500)
  assert.equal(send(1,'shallow',2200),line)
- assert.equal(send(2,'shallow',5000).at,5000)
- assert.match(send(3,'improved',7300).text,/幅度/)
- assert.equal(send(3,'improved',12000),undefined)
+ assert.equal(send(2,'shallow',5000).text.includes('还是'),true)
+ assert.match(send(3,'improved',7300).text,/蹲到位/)
+ assert.equal(send(3,'improved',14000),undefined)
 })
 test('occlusion overrides praise; no improvement inferred across lost tracking',()=>{
  const send=fixture()
@@ -52,4 +52,11 @@ test('ten reps after framing: first, cadence, half and final two are not throttl
    if(line)heard.push(n)
  }
  assert.deepEqual(heard,[1,3,5,8])
+})
+
+test('correction stays for six seconds unless superseded by a new event',()=>{
+ const send=fixture()
+ const line=send(1,'shallow',1000)
+ assert.equal(send(1,'shallow',6900),line)
+ assert.equal(send(1,'shallow',7100),undefined)
 })

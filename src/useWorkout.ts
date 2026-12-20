@@ -37,16 +37,17 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     void audio.play().catch(()=>setVoiceStatus('点击试听激活语音，并检查手机媒体音量'))
     return true
   },[])
-  const teardown=useCallback(()=>{
-    stopSpeech()
+  const teardown=useCallback((keepVoice=false)=>{
+    if(!keepVoice)stopSpeech()
     active.current=false;generation.current++;if(raf.current!==null)cancelAnimationFrame(raf.current);raf.current=null
     stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;pose.current?.close();pose.current=null
-    audioRef.current?.pause();buffer.current?.close();buffer.current=null
+    if(!keepVoice)audioRef.current?.pause()
+    buffer.current?.close();buffer.current=null
   },[stopSpeech])
   const publish=useCallback((next:FlowView,t:number)=>{
     const controller=flow.current,current=draft.current;if(!controller||!current)return
     setView(next)
-    if(controller.exercise==='squat' && next.stage!=='active' && spokenEvent.current){
+    if(controller.exercise==='squat' && next.stage!=='active' && next.stage!=='rest' && spokenEvent.current){
       stopSpeech();audioRef.current?.pause();spokenEvent.current=''
       setVoiceStatus(enabled.current?'语音已开启':'语音已关闭')
     }
@@ -110,7 +111,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     if(next.stage==='summary'&&!finishQueued.current){
       finishQueued.current=true;current.sessions=[...controller.sessions]
       try{storeDraft(current)}catch{setError('总结未能缓存，请保持页面打开并点击保存重试')}
-      teardown()
+      teardown(!!next.line)
       // A blocked IndexedDB write must not hold the save screen hostage.
       void Promise.race([persist.current,new Promise(resolve=>setTimeout(resolve,1200))])
         .then(()=>callback.current({...current,sessions:[...current.sessions]},true))
@@ -130,6 +131,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     if(starting.current||active.current)return
     starting.current=true;setLoading(true);setError('')
     const token=++generation.current
+    stopSpeech()
     announce(`${prefix(exercise)}-start`)
     try{
       if(timerOnly){init(exercise,plan,true);return}

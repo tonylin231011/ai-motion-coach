@@ -174,7 +174,8 @@ export class WorkoutFlow {
     const snapshot={...this.snapshot,...stats}
     if(this.stage==='paused' && snapshot.wallSit) snapshot.wallSit.currentMs=snapshot.wallSit.sets.at(-1)?.heldMs??0
     const feedback=this.stage==='paused'?{...this.feedback,key:'paused',text:this.pauseReason,severity:'stop' as const}:this.feedback
-    const line=this.stage==='active'&&this.line&&t-this.line.at<6000?this.line:undefined
+    const carry=this.stage==='rest'||this.stage==='summary'
+    const line=this.line && (this.stage==='active'||(carry && this.line.at===t)) && t-this.line.at<6000?this.line:undefined
     return {line,stage:this.stage,group:Math.min(this.plan.sets,this.sessions.length+1),countdown:Math.max(1,Math.ceil((this.readyAt-t)/1000)),remainingRest:Math.max(0,Math.ceil((this.restUntil-t)/1000)),snapshot,feedback,elapsed:this.hasStarted?this.elapsed(t):0,lastMiss:this.miss,completed:this.sessions.length,revision:this.revision}
   }
   latestRecords():RepRecord[]{return this.stats().records}

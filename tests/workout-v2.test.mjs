@@ -107,3 +107,17 @@ test('export/import preserves units and merges IDs without duplicates',async()=>
  assert.throws(()=>importHistoryExport('{"format":"unknown","sessions":[]}'))
  assert.equal(importHistoryExport(text).length,1)
 })
+
+test('shallow correction and final recovery reach both rest and summary boundaries',()=>{
+ for(const sets of [1,2]){
+  const h=harness('squat',{sets,target:1,restSeconds:10})
+  h.hold(175,52)
+  h.hold(130,8)
+  assert.equal(h.hold(175,8).line?.clip,'short')
+  h.hold(130,6);h.hold(90,8);h.hold(130,6)
+  let v
+  for(let i=0;i<12 && h.flow.stage==='active';i++)v=h.hold(175,1)
+  assert.equal(v.stage,sets===1?'summary':'rest')
+  assert.equal(v.line?.clip,'back')
+ }
+})

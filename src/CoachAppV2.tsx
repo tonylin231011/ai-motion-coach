@@ -1,3 +1,4 @@
+import squatPhoto from './squat.webp'
 import { WeekStrip, RecentExercises, QualityStrip } from './BrightUI'
 import { historyOverview } from './workoutMetrics'
 import { useMemo, useRef, useState } from 'react'
@@ -56,7 +57,7 @@ export default function CoachAppV2(){
   const ringTarget=view?.stage==='rest'?plan.restSeconds:view?.stage==='countdown'?3:plan.target
   const ringLabel=view?.stage==='rest'?'休息倒计时 · 秒':view?.stage==='countdown'?'准备倒计时 · 秒':`${timed?(exercise==='wall_sit'?'连续':'累计'):exercise==='squat'?'有效':'完成'} · 目标 ${plan.target}${timed?' 秒':''}`
   const mutatePlan=(patch:Partial<TrainingPlan>)=>setPlanOverride({...plan,...patch})
-  return <main className={`app-shell v2 b2 ${running?'is-training':'is-idle'} ${summary?'summary-mode':''}`}>
+  return <main className={`app-shell v2 b2 studio ${running?'is-training':'is-idle'} ${summary?'summary-mode':''}`}>
     <audio ref={coach.audioRef} preload="auto" src={`${import.meta.env.BASE_URL}voice/test.mp3`} />
     <header className="topbar" hidden={!!summary}>
       <>{running&&<button className="training-back" aria-label={view.stage==='ready'&&!view.completed&&!view.elapsed?'返回动作选择':'暂停训练'} onClick={()=>{if(view.stage==='ready'&&!view.completed&&!view.elapsed){coach.clear();return}coach.pause()}}><Icon name="arrow"/></button>}<h1>{running?`${EXERCISE_NAMES[exercise]} · 第 ${view.group}/${plan.sets} 组`:<><small>本周 · {overview.weekDays} / {weeklyTarget} 天</small><span>{page==='train'?'今日训练':'AI 动作教练'}</span></>}</h1></>
@@ -82,14 +83,26 @@ export default function CoachAppV2(){
     {page==='history'&&!running&&!summary&&<TrainingHistory sessions={history} onSelect={openHistory} weeklyTarget={weeklyTarget}/>}
     <section className="training-page" hidden={page!=='train'||!!summary} aria-label="训练">
       {!running&&<>
-        <WeekStrip history={history}/>
+
         {pending&&<div className="notice"><p>上次还有 {pending.sessions.length} 组总结待保存。</p><button onClick={()=>{setSummary(pending);setSummarySaved(false)}}>继续上次总结</button></div>}
-        <section className="recommendation" aria-label="今日建议"><p>今日建议</p><div className="suggestion-pose"><ExerciseIcon exercise={exercise}/></div><h3>{EXERCISE_NAMES[exercise]}</h3><div className="plan-amount">{plan.sets} × {plan.target} {timed?'秒':'次'}</div><p>上次标准率 {previousQuality===null?'未评估':previousQuality+'%'}<br/>今日目标 {timed?`每组保持 ${plan.target} 秒`:previousQuality===null?'先完成可控动作':`标准率 ${Math.min(95,previousQuality+5)}%`}</p><div className="camera-tags"><span>{angleLabel(exercise)}</span><span>距离约 2 米</span><span>手机与腰同高</span></div><p className="rest-note">组间休息 {plan.restSeconds} 秒</p>{exercise==='squat'&&<p className="rest-note">{squatFocus(previous?.records)}</p>}<div className="recommendation-bottom"><button className="recommendation-start" onClick={()=>begin()} disabled={coach.loading}>{coach.loading?'准备中':'开始训练'}</button></div>
+        <div className="brief">
+          <h2>{exercise==='squat'?(previous?.records.some(r=>r.issue==='fast')?'今天，慢一点下蹲。':'今天，稳稳地蹲。'):'今天练'+EXERCISE_NAMES[exercise]+'。'}</h2>
+          <p>{exercise==='squat'?(previous?.records.length?'上次'+squatFocus(previous.records).replace('这组','').replace('下一组','今天'): '侧身站稳，让髋、膝和脚踝都入镜。跟着我的声音，按自己的节奏来。'):angleLabel(exercise)+'，手机与腰同高，距离约 2 米。'}</p>
+        </div>
+        <section className="recommendation" aria-label="今日建议">
+          {exercise==='squat'?<img className="squat-photo" src={squatPhoto} alt=""/>:<div className="suggestion-pose"><ExerciseIcon exercise={exercise}/></div>}
+          <div className="plan-copy"><small>今日建议</small><h3>{EXERCISE_NAMES[exercise]}</h3>
+            <div className="plan-amount"><b>{plan.target}</b> {timed?'秒':'次'} / 组</div>
+            <p>{plan.sets} 组{plan.sets>1?' · 组间休息 '+plan.restSeconds+' 秒':''}</p>
+            {previousQuality!==null&&!timed&&<p>上次 {previousQuality}% · 目标 {Math.min(95,previousQuality+5)}%</p>}
+          </div>
+          <div className="recommendation-bottom"><button className="recommendation-start" onClick={()=>begin()} disabled={coach.loading}>{coach.loading?'准备中':'开始训练'}</button></div>
           <details className="plan-editor" key={exercise}><summary>调整计划</summary><div><label>组数<input disabled={coach.loading} type="number" inputMode="numeric" min="1" max="10" defaultValue={plan.sets} onBlur={e=>{e.currentTarget.value=String(plan.sets)}} onChange={e=>mutatePlan({sets:Math.max(1,Math.min(10,Math.round(Number(e.target.value))||1))})}/></label><label>{timed?'每组秒数':'每组次数'}<input disabled={coach.loading} type="number" inputMode="numeric" min={timed?10:1} max={timed?120:100} defaultValue={plan.target} onBlur={e=>{e.currentTarget.value=String(plan.target)}} onChange={e=>mutatePlan({target:Math.max(timed?10:1,Math.min(timed?120:100,Math.round(Number(e.target.value))||1))})}/></label><label>休息秒数<input disabled={coach.loading} type="number" inputMode="numeric" min="10" max="180" defaultValue={plan.restSeconds} onBlur={e=>{e.currentTarget.value=String(plan.restSeconds)}} onChange={e=>mutatePlan({restSeconds:Math.max(10,Math.min(180,Math.round(Number(e.target.value))||10))})}/></label></div></details>
         </section>
+        <div className="setup-note"><Icon name="sound"/><div><strong>{angleLabel(exercise)} · 距离约 2 米</strong><p>手机与腰同高 · {coach.voiceEnabled?'语音已开，站稳后自动倒数':'语音已关，请留意画面提示'}</p></div></div>
         {exercise==='wall_sit'&&<button className="timer-only-start" disabled={coach.loading} onClick={()=>begin(true)}>仅计时（无需摄像头）</button>}
         {coach.error&&<p className="error" role="alert">{coach.error}</p>}
-        <RecentExercises history={history} disabled={coach.loading} onSelect={choose}/><div className="exercise-groups"><h2>全部动作</h2>{GROUPS.map(group=><section key={group.name}><h3>{group.name}</h3>{group.exercises.map(kind=><button key={kind} className="exercise-row" aria-pressed={kind===exercise} disabled={coach.loading} onClick={()=>choose(kind)}><ExerciseIcon exercise={kind}/><strong>{EXERCISE_NAMES[kind]}</strong><span>{isTimedExercise(kind)?'计时':'计次'} · {kind==='russian_twist'?'正拍':'侧拍'}{kind==='dumbbell_curl'?' · 左右分别计':''}</span></button>)}</section>)}</div>
+        <WeekStrip history={history}/><RecentExercises history={history} disabled={coach.loading} onSelect={choose}/><div className="exercise-groups"><h2>全部动作</h2>{GROUPS.map(group=><section key={group.name}><h3>{group.name}</h3>{group.exercises.map(kind=><button key={kind} className="exercise-row" aria-pressed={kind===exercise} disabled={coach.loading} onClick={()=>choose(kind)}><ExerciseIcon exercise={kind}/><strong>{EXERCISE_NAMES[kind]}</strong><span>{isTimedExercise(kind)?'计时':'计次'} · {kind==='russian_twist'?'正拍':'侧拍'}{kind==='dumbbell_curl'?' · 左右分别计':''}</span></button>)}</section>)}</div>
         {exercise==='dumbbell_curl'&&<p className="history-note">每只手各计一次，双手一轮共两次。侧面略偏正，尽量让双臂都入镜；只看清一侧时只计该手。</p>}
         {exercise==='russian_twist'&&<p className="history-note">左一下计一次，右一下计一次，不合并为一对。</p>}
       </>}

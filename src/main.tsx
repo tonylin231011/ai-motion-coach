@@ -11,3 +11,5 @@ createRoot(document.getElementById('root')!).render(
 )
 
 import './b2.css'
+
+import './studio.css'

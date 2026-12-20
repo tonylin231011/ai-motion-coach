@@ -98,3 +98,21 @@ body:has(.studio),main.studio.is-idle{background:#f8f8f3;color:#102e29}
 .studio .stage-ready:before{pointer-events:none}
 @media(max-width:365px),(max-height:550px){.studio .camera-overlay-top .live-elapsed{display:none}}
 @media(orientation:landscape) and (max-height:550px){.studio .camera-overlay-top .hud-reps{max-width:22vw}}
+
+.studio .workout-summary header .eyebrow{display:block;color:#006a60;font-size:14px}
+.studio .workout-summary h2{font-size:30px;color:#103b32}
+.studio .summary-score{background:#d5f2e6;color:#113b32;padding:20px;min-height:0}
+.studio .summary-score>strong{font-size:68px}
+.studio .summary-score h3,.studio .improvement small{background:#103e35;color:#aff5d4}
+.studio .summary-totals>div{color:#103e35}
+.studio .improvement{background:#123d35;color:white}
+.studio .improvement p{color:white}
+.studio .improvement small{padding:0}
+.studio .share-action{color:#006a60}
+.studio .tempo{background:white;padding:18px;border-radius:20px;border:1px solid #dfe7e1;margin:14px 0}
+.studio .tempo h3{font-size:16px;margin:0 0 6px}
+.studio .tempo p{font-size:13px;color:#4c635c;margin:6px 0}
+.studio .tempo-chart{display:flex;gap:8px;align-items:end;overflow-x:auto;padding:10px 0}
+.studio .tempo-chart>span{display:grid;gap:5px;text-align:center;font:600 12px Arial;min-width:26px;flex:1;color:#26443e}
+.studio .tempo-chart i{background:#087568;border-radius:6px;width:100%;max-width:36px;margin:auto}
+.studio .tempo-chart .flag{background:#d87b39}

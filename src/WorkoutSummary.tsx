@@ -52,7 +52,7 @@ export function WorkoutSummary({draft,history,onSave,onDone,saved=false,error=''
       setShareUrl(URL.createObjectURL(blob));setShareStatus('成果卡已生成，可下载或长按图片保存。')
     }catch{setShareStatus('成果卡生成失败，请重试。')}finally{sharing.current=false}
   }
-  return <section className="workout-summary" aria-label="训练总结"><header><p className="eyebrow">把进步，留在这里</p><h2>训练完成</h2><p>{EXERCISE_NAMES[draft.exercise]} · {draft.sessions.length} 组 · 用时 {duration(elapsed)}</p></header>
+  return <section className="workout-summary" aria-label="训练总结"><header><p className="eyebrow">训练报告</p><h2>训练完成</h2><p>{EXERCISE_NAMES[draft.exercise]} · {draft.sessions.length} 组 · 用时 {duration(elapsed)}</p></header>
     {timed?<><div className="summary-score hold-score">
       <p>累计保持 · 分 / 秒</p><strong>{clock(held)}</strong>
       <h3>{diff===null?'最长连续 '+clock(best):diff===0?'最长连续与上次持平':'最长连续比上次 '+(diff>0?'+':'')+diff+' 秒'}</h3>
@@ -64,6 +64,17 @@ export function WorkoutSummary({draft,history,onSave,onDone,saved=false,error=''
     <p className="history-note">{timed?(wall?"静蹲按连续保持达标，暂停前的时长仍计入累计。":"平板支撑按累计保持计时，暂停时间不计入。"):QUALITY_NOTE}</p>
     <section className="summary-sets"><h3>{wall?'每组最长连续保持':timed?'每组保持时长':'每组可见动作标准率'}</h3>{draft.sessions.map((s,i)=>{const value=quality([s]).percent,heldMs=(wall?s.hold?.bestMs:s.hold?.heldMs)??0;return <div key={s.id}><span>第 {i+1} 组</span><progress className={!timed&&value!==null&&value<85?'below-target':''} max={timed?s.wallSit?.targetMs??(saved?Math.max(1,heldMs):Math.max(1,draft.plan.target)*1000):100} value={timed?heldMs:value??0} aria-label={`第${i+1}组${timed?`保持${duration(heldMs)}`:value===null?'未评估':`标准率${value}%`}`} /><b>{timed?duration(heldMs):value===null?'未评估':`${value}%`}</b></div>})}</section>
     {timed?<section className="improvement"><small>训练回顾</small><p>{wall?"连续达标 "+total+" 组，共尝试 "+attempts+" 次。":breaks?"暂停后继续保持，最长一段 "+duration(best)+"。":"本次没有记录到中断。"} 保持时长不代表姿势评分。</p></section>:<section className="improvement"><small>最需改进 · {title}</small><p>{advice}</p></section>}
+    {draft.exercise==='squat'&&draft.sessions.map((session,index)=>{
+      const reps=session.records.filter(r=>r.durationMs>0)
+      if(!reps.length)return null
+      const max=Math.max(...reps.map(r=>r.durationMs))
+      return <section className="tempo" key={session.id}>
+        <h3>第 {index+1} 组 · 每次完整动作用时</h3>
+        <p>单位为秒 · 仅展示完整观察到的动作</p>
+        <div className="tempo-chart">{reps.map((r,i)=><span key={i}>{(r.durationMs/1000).toFixed(1)}<i className={r.issue||!r.valid?'flag':''} style={{height:Math.max(4,68*r.durationMs/max)}}/>{i+1}</span>)}</div>
+        <p>绿色为达标，橙色为幅度或节奏提示</p>
+      </section>
+    })}
     {!timed&&<RepDetails sessions={draft.sessions}/>}{draft.replayIds.length>0&&<Replay ids={draft.replayIds} />}
     {error&&<p className="error" role="alert">{error}</p>}
     {!draft.sessions.length&&<p className="notice">本次尚未开始第一组，没有生成训练记录。</p>}

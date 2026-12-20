@@ -20,6 +20,7 @@ export class SquatCoach {
   private lastBeat=0
   private unclearSince:number|null=null
   private uncertain=false
+  private partial=false
   private form=''
   private formSince=0
   private warning=''
@@ -29,10 +30,14 @@ export class SquatCoach {
   update(s:SquatSnapshot, f:VisualFeedback, t:number, target:number) {
     const newEvent=(s.feedbackId??0)>this.seen
     this.seen=s.feedbackId??0
-    const blocked=framing.has(f.key)||!f.bodyVisible||s.confidence<.65
+    // depth exists only with an independently visible hip, knee and ankle.
+    const legVisible=Number.isFinite(f.depth) && f.bodyVisible && !framing.has(f.key)
+    const blocked=framing.has(f.key)||!f.bodyVisible||(s.confidence<.65&&!legVisible)
     const lost=newEvent && s.cue==='unclear'
     const moving=['DESCENDING','BOTTOM','ASCENDING'].includes(s.phase)
+    if(legVisible && (moving||newEvent) && (s.confidence<.65||f.torsoVisible===false))this.partial=true
     if(blocked||lost){
+      this.partial=false
       this.unclearSince??=t
       if(moving||newEvent)this.uncertain=true
       this.line=undefined
@@ -46,13 +51,15 @@ export class SquatCoach {
       return this.line
     }
     this.unclearSince=null
-    if(this.line?.clip==='unclear')this.line=undefined
+    if(this.line?.clip==='unclear' && moving)this.line=undefined
     if(f.key!==this.form){this.form=f.key;this.formSince=t}
     if(moving && (f.key==='lean'||f.key==='knees-in') && t-this.formSince>=350)this.warning=f.key
     if(newEvent){
       const n=s.repCount
       const progress=n>0 && target-n===2 && target>=5?'还剩两次':n>1 && n===Math.ceil(target/2)?'过半了':''
-      const cue=this.uncertain?'unclear':this.warning||s.cue
+      const limited=this.partial
+      this.partial=false
+      const cue=this.uncertain?'unclear':(!limited && this.warning)||s.cue
       this.uncertain=false
       this.warning=''
       this.line=undefined
@@ -68,6 +75,11 @@ export class SquatCoach {
       if(cue==='unclear'){
         this.correction=''
         this.say('unclear','刚才没看清，这次先不评价。',t,true)
+      }else if(limited && cue && cue!=='incomplete'){
+        const shallow=cue==='shallow'
+        this.correction=shallow?'shallow':''
+        this.say(shallow?'shallow':'depth',(shallow?'这次偏浅。':'这次深度到了。')+
+          (f.torsoVisible===false?'肩部没看清，先不评前倾。':'上身姿态没看清，只看深度。'),t,true)
       }else if(cue && correction[cue]){
         const repeated=this.correction===cue
         this.correction=cue
@@ -92,7 +104,7 @@ export class SquatCoach {
       }
     }
     if(!moving&&!newEvent)this.uncertain=false
-    if(moving && this.line?.clip==='unclear')this.line=undefined
+
     return this.line && t-this.line.at<6000?this.line:undefined
   }
   private currentLine(){return this.line}

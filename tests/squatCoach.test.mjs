@@ -60,3 +60,11 @@ test('correction stays for six seconds unless superseded by a new event',()=>{
  assert.equal(send(1,'shallow',6900),line)
  assert.equal(send(1,'shallow',7100),undefined)
 })
+
+test('independent leg evidence allows depth only, never fabricate a lost rep',()=>{
+ const c=new SquatCoach()
+ const s={confidence:.4,phase:'STANDING',feedbackId:1,repCount:1,cue:'good1'}
+ const f={bodyVisible:true,key:'observe',depth:.05,torsoVisible:false}
+ assert.match(c.update(s,f,1000,10).text,/深度到了.*肩部没看清/)
+ assert.equal(c.update({...s,feedbackId:2,cue:'unclear'},{...f,depth:null,key:'legs-cropped',text:'腿部出框'},4000,10).clip,'unclear')
+})

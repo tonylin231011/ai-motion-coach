@@ -1,7 +1,7 @@
 import type { Exercise, Landmarks, Point, SquatSnapshot } from './types'
 
 export type PoseDot = { x: number; y: number; visibility?: number }
-export type VisualFeedback = { key: string; text: string; severity: 'neutral' | 'good' | 'caution' | 'stop'; joints: number[]; bodyVisible: boolean; ready: boolean; depth: number | null }
+export type VisualFeedback = { torsoVisible?:boolean; key: string; text: string; severity: 'neutral' | 'good' | 'caution' | 'stop'; joints: number[]; bodyVisible: boolean; ready: boolean; depth: number | null }
 const good = (p: Point | undefined): p is Point => !!p && p.visibility >= .65 && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x > .015 && p.x < .985 && p.y > .015 && p.y < .985
 const angle = (a: Point, b: Point, c: Point, w: number, h: number) => {
   const ux=(a.x-b.x)*w, uy=(a.y-b.y)*h, vx=(c.x-b.x)*w, vy=(c.y-b.y)*h
@@ -21,6 +21,7 @@ export function poseFeedback(exercise: Exercise, l: Landmarks, snapshot: SquatSn
   if (exercise==='squat' || exercise==='wall_sit') {
     const side=sides.find(s=>[s.hip,s.knee,s.ankle].every(good))
     if(!side) return {...result,key:'legs-cropped',text:'腿部未完整入镜，请拍到髋、膝盖和脚踝',severity:'caution',joints:[25,26,27,28]}
+    if(exercise==='squat') result.torsoVisible=good(side.shoulder)
     const kneeAngle=angle(side.hip!,side.knee!,side.ankle!,width,height)
     result.ready=exercise==='squat' ? kneeAngle>158 : snapshot.phase==='STANDING'
     result.depth=exercise==='squat' ? Math.max(0,Math.min(1,(180-kneeAngle)/100)) : null

@@ -17,7 +17,7 @@ export class SquatCoach {
   private seen=0
   private last=-Infinity
   private correction=''
-  private streak=0
+  private lastBeat=0
   private unclearSince:number|null=null
   private uncertain=false
   private form=''
@@ -36,7 +36,7 @@ export class SquatCoach {
       this.unclearSince??=t
       if(moving||newEvent)this.uncertain=true
       this.line=undefined
-      this.streak=0
+
       this.form=this.warning=''
       if(lost||newEvent||t-this.unclearSince>=900){
         this.correction=''
@@ -50,6 +50,8 @@ export class SquatCoach {
     if(f.key!==this.form){this.form=f.key;this.formSince=t}
     if(moving && (f.key==='lean'||f.key==='knees-in') && t-this.formSince>=350)this.warning=f.key
     if(newEvent){
+      const n=s.repCount
+      const progress=n>0 && target-n===2 && target>=5?'还剩两次':n>1 && n===Math.ceil(target/2)?'过半了':''
       const cue=this.uncertain?'unclear':this.warning||s.cue
       this.uncertain=false
       this.warning=''
@@ -64,31 +66,38 @@ export class SquatCoach {
         lean:['','刚才上身往前倾得多。下一次先把幅度放小。'],
       }
       if(cue==='unclear'){
-        this.streak=0;this.correction=''
+        this.correction=''
         this.say('unclear','刚才没看清，这次先不评价。',t,true)
       }else if(cue && correction[cue]){
-        this.streak=0;this.correction=cue
+        this.correction=cue
         const [clip,text]=correction[cue]
         this.say(clip,text,t,true)
       }else if(cue){
-        this.streak++
+
         const last=this.correction
         this.correction=''
         if(last==='fast'||last==='shallow'){
-          this.say('improved',last==='fast'?'对，这下慢下来了。就照这个节奏。':'对，这次蹲到位了。记住这个幅度。',t,true)
-        }else if(s.repCount===1)this.say('good1','好，第一下稳住了。',t)
-        else if(target-s.repCount===2 && target>=5)this.say('good2','还剩两次，稳住节奏！',t)
-        else if(this.streak>=3 && s.repCount===Math.ceil(target/2))this.say('good3','过半了，保持这个节奏。',t)
+          this.say('improved',last==='fast'?'对，慢下来了！':'对，这次蹲到位了！',t,true)
+        }else if(n===1)this.say('good1','第一下，稳住！',t,true)
+        else if(progress)this.say(progress==='过半了'?'good3':'good2',progress+'，稳住节奏！',t,true)
+        else if(n===3||n-this.lastBeat>=3)this.say('good2','慢慢下，稳稳起。',t,true)
+      }
+      const current=this.currentLine()
+      if(current && current.at===t){
+        this.lastBeat=n
+        if(progress && !current.text.includes(progress) && cue!=='shallow' && cue!=='incomplete' && cue!=='unclear')
+          current.text=progress+'，'+current.text
       }
     }
     if(!moving&&!newEvent)this.uncertain=false
     if(moving && this.line?.clip==='unclear')this.line=undefined
     return this.line && t-this.line.at<3000?this.line:undefined
   }
+  private currentLine(){return this.line}
   private say(clip:string,text:string,t:number,priority=false){
     const key=clip||text
-    if(t-(this.said.get(key)??-Infinity)<(clip==='unclear'?12000:8000))return
-    if(t-this.last<(priority?1500:7500))return
+    if(clip==='unclear' && t-(this.said.get(key)??-Infinity)<5000)return
+    if(clip==='unclear' && t-this.last<1000)return
     this.said.set(key,t)
     this.last=t
     this.line={clip,text,at:t,priority}

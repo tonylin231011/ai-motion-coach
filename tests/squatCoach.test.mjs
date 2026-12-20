@@ -8,12 +8,12 @@ function fixture(){
 }
 test('first, quiet, correction, specific recovery, halfway, final two',()=>{
  const send=fixture()
- assert.equal(send(1,'good1',2000).clip,'good1')
+ assert.equal(send(1,'good1',2000).clip,'first')
  assert.equal(send(2,'good2',5000),undefined)
  assert.equal(send(3,'fast',7400).clip,'fast')
  assert.match(send(4,'improved',9800).text,/慢下来/)
  assert.equal(send(5,'milestone',13000).text.includes('过半'),true)
- assert.equal(send(8,'good2',21000).clip,'good2')
+ assert.equal(send(8,'good2',21000).clip,'two')
 })
 test('stale frames cannot retrigger a cue, persistent issues get a fresh reminder',()=>{
  const send=fixture()
@@ -28,19 +28,19 @@ test('occlusion overrides praise; no improvement inferred across lost tracking',
  send(1,'fast',2000)
  send(1,'fast',4000,'dark','BOTTOM')
  assert.equal(send(2,'improved',5300).clip,'unclear')
- assert.equal(send(3,'good2',9000),undefined)
+ assert.equal(send(3,'good2',9000).clip,'beat')
  assert.equal(send(4,'unclear',10000,'legs-cropped'),undefined)
 })
 test('sustained visible form warning beats generic praise',()=>{
  const send=fixture()
  send(0,null,300,'lean','DESCENDING')
  send(0,null,800,'lean','BOTTOM')
- assert.match(send(1,'good1',2000).text,/前倾/)
+ assert.equal(send(1,'good1',2000).clip,'lean')
 })
 test('focus uses recorded observations only; all fallback clips exist',()=>{
  assert.match(squatFocus([]),/入镜/)
  assert.match(squatFocus([{valid:true,issue:'fast'}]),/节奏偏快/)
- for(const key of ['fast','shallow','good1','good2','good3','improved','unclear','fading','rushing','incomplete'])assert.ok(existsSync('public/voice/v5-'+key+'.mp3'))
+ for(const key of ["lean","knees","half","two","beat","again","slower","depth","back","steady","first","short",'fast','unclear','fading','rushing','incomplete'])assert.ok(existsSync('public/voice/v5-'+key+'.mp3'))
 })
 
 test('ten reps after framing: first, cadence, half and final two are not throttled',()=>{

@@ -30,7 +30,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
   const announce=useCallback((key:string,force=false)=>{
     const audio=audioRef.current;if(!audio||(!enabled.current&&!force))return
     const now=Date.now();if(!force&&(now-lastVoice.current.at<3000||(!audio.paused&&!audio.ended)))return
-    if(key===lastVoice.current.key&&now-lastVoice.current.at<3000)return
+    if(!force&&key===lastVoice.current.key&&now-lastVoice.current.at<3000)return
     lastVoice.current={key,at:now};audio.pause();audio.src=`${import.meta.env.BASE_URL}voice/${key}.mp3`
     audio.onplaying=()=>setVoiceStatus('教练语音播放中');audio.onended=()=>setVoiceStatus(enabled.current?'语音已开启':'语音已关闭')
     audio.onerror=()=>setVoiceStatus('语音加载失败，可点击试听重试')
@@ -80,10 +80,10 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
             else try{
               const u=new SpeechSynthesisUtterance(line.text)
               u.voice=voice;u.lang=voice.lang;u.rate=line.priority ? .98 : 1.06
-              u.pitch=line.clip==='improved'?1.1:1
+              u.pitch=['back','steady'].includes(line.clip)?1.1:1
               speech.current=u
               u.onend=()=>{if(speech.current===u){speech.current=null;setVoiceStatus('语音已开启')}}
-              u.onerror=()=>{if(speech.current===u){speech.current=null;setVoiceStatus('语音已开启');if(performance.now()-line.at<1100)fallback()}}
+              u.onerror=()=>{if(speech.current===u){speech.current=null;setVoiceStatus('语音已开启');fallback()}}
               let started=false
               u.onstart=()=>{started=true;if(speech.current===u)setVoiceStatus('教练语音播放中')}
               synth.speak(u)

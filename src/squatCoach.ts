@@ -64,13 +64,13 @@ export class SquatCoach {
       this.warning=''
       this.line=undefined
       const correction:Record<string,[string,string]>={
-        shallow:['shallow','刚才浅了点。下一次，在舒服的范围里再往下坐一点。'],
+        shallow:['short','刚才浅了点。下一次，在舒服的范围里再往下坐一点。'],
         fast:['fast','刚才有点赶。下去时数一、二，再起。'],
         fading:['fading','这两次比开头浅了点。累了就先歇一会儿。'],
         rushing:['rushing','这两次快起来了。找回开头的节奏。'],
         incomplete:['incomplete','先站稳，再开始下一次。'],
-        'knees-in':['', '刚才膝盖往里靠了。下一次，膝盖顺着脚尖。'],
-        lean:['','刚才上身往前倾得多。下一次先把幅度放小。'],
+        'knees-in':['knees', '刚才膝盖往里靠了。下一次，膝盖顺着脚尖。'],
+        lean:['lean','刚才上身往前倾得多。下一次先把幅度放小。'],
       }
       if(cue==='unclear'){
         this.correction=''
@@ -78,23 +78,23 @@ export class SquatCoach {
       }else if(limited && cue && cue!=='incomplete'){
         const shallow=cue==='shallow'
         this.correction=shallow?'shallow':''
-        this.say(shallow?'shallow':'depth',(shallow?'这次偏浅。':'这次深度到了。')+
+        this.say(shallow?'short':'depth',(shallow?'这次偏浅。':'这次深度到了。')+
           (f.torsoVisible===false?'肩部没看清，先不评前倾。':'上身姿态没看清，只看深度。'),t,true)
       }else if(cue && correction[cue]){
         const repeated=this.correction===cue
         this.correction=cue
-        const [clip,text]=repeated && cue==='shallow'?['shallow','还是浅了点，量力而行。']:
-          repeated && cue==='fast'?['fast','还是有点快，慢一点。']:correction[cue]
+        const [clip,text]=repeated && cue==='shallow'?['again','还是浅了点，量力而行。']:
+          repeated && cue==='fast'?['slower','还是有点快，慢一点。']:correction[cue]
         this.say(clip,text,t,true)
       }else if(cue){
 
         const last=this.correction
         this.correction=''
         if(last==='fast'||last==='shallow'){
-          this.say('improved',last==='fast'?'对，慢下来了！':'对，这次蹲到位了！',t,true)
-        }else if(n===1)this.say('good1','第一下，稳住！',t,true)
-        else if(progress)this.say(progress==='过半了'?'good3':'good2',progress+'，稳住节奏！',t,true)
-        else if(n===3||n-this.lastBeat>=3)this.say('good2','慢慢下，稳稳起。',t,true)
+          this.say(last==='fast'?'steady':'back',last==='fast'?'对，慢下来了！':'对，这次蹲到位了！',t,true)
+        }else if(n===1)this.say('first','第一下，稳住！',t,true)
+        else if(progress)this.say(progress==='过半了'?'half':'two',progress+'，稳住节奏！',t,true)
+        else if(n===3||n-this.lastBeat>=3)this.say('beat','慢慢下，稳稳起。',t,true)
       }
       const current=this.currentLine()
       if(current && current.at===t){

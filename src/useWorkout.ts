@@ -21,6 +21,10 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
   const [view,setView]=useState<FlowView|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState('')
   const [voiceEnabled,setVoiceEnabled]=useState(true),enabled=useRef(true),lastVoice=useRef({key:'',at:0})
   const [voiceStatus,setVoiceStatus]=useState('语音已开启'),[replayStatus,setReplayStatus]=useState('回放仅保存在本机')
+  const speech=useRef<SpeechSynthesisUtterance|null>(null)
+  const stopSpeech=useCallback(()=>{
+    if(speech.current){speech.current=null;window.speechSynthesis.cancel()}
+  },[])
   const countdownVoice=useRef('')
   const spokenEvent=useRef('')
   const announce=useCallback((key:string,force=false)=>{
@@ -34,13 +38,18 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     return true
   },[])
   const teardown=useCallback(()=>{
+    stopSpeech()
     active.current=false;generation.current++;if(raf.current!==null)cancelAnimationFrame(raf.current);raf.current=null
     stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;pose.current?.close();pose.current=null
     audioRef.current?.pause();buffer.current?.close();buffer.current=null
-  },[])
+  },[stopSpeech])
   const publish=useCallback((next:FlowView,t:number)=>{
     const controller=flow.current,current=draft.current;if(!controller||!current)return
     setView(next)
+    if(controller.exercise==='squat' && next.stage!=='active' && spokenEvent.current){
+      stopSpeech();audioRef.current?.pause();spokenEvent.current=''
+      setVoiceStatus(enabled.current?'语音已开启':'语音已关闭')
+    }
     if(next.stage==='paused')pendingRules.current.clear()
     if(next.stage==='active'&&['knees-in','lean'].includes(next.feedback.key))pendingRules.current.add(next.feedback.key)
     const completed=controller.sessions.length>storedGroups.current
@@ -55,6 +64,34 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
     if(next.stage==='countdown'){
       const key=`${next.group}:${next.countdown}`
       if(countdownVoice.current!==key){countdownVoice.current=key;if(enabled.current)announce(`rep-${next.countdown}`,true)}
+    }
+    else if(controller.exercise==='squat'){
+      const line=next.line
+      if(line && spokenEvent.current!==String(line.at)){
+        spokenEvent.current=String(line.at)
+        if(enabled.current && t-line.at<700){
+          // Only use an installed Mandarin voice. Keep shipped clips on browsers without one.
+          const synth=window.speechSynthesis
+          const voice=synth?.getVoices?.().find(v=>v.localService && /^zh[-_](CN|Hans)/i.test(v.lang))
+          const fallback=()=>{if(line.clip)announce('v5-'+line.clip,true)}
+          if(line.priority && (line.clip||voice)){stopSpeech();audioRef.current?.pause()}
+          if(!speech.current && (line.priority||audioRef.current?.paused)){
+            if(!voice)fallback()
+            else try{
+              const u=new SpeechSynthesisUtterance(line.text)
+              u.voice=voice;u.lang=voice.lang;u.rate=line.priority ? .98 : 1.06
+              u.pitch=line.clip==='improved'?1.1:1
+              speech.current=u
+              u.onend=()=>{if(speech.current===u){speech.current=null;setVoiceStatus('语音已开启')}}
+              u.onerror=()=>{if(speech.current===u){speech.current=null;setVoiceStatus('语音已开启');if(performance.now()-line.at<1100)fallback()}}
+              let started=false
+              u.onstart=()=>{started=true;if(speech.current===u)setVoiceStatus('教练语音播放中')}
+              synth.speak(u)
+              setTimeout(()=>{if(!started && speech.current===u){stopSpeech();fallback()}},900)
+            }catch{speech.current=null;fallback()}
+          }
+        }
+      }
     }
     else if(next.stage==='active'&&next.snapshot.cue){
       const key=`${next.group}:${next.snapshot.repCount}:${next.snapshot.feedbackId}:${next.snapshot.cue}`
@@ -78,7 +115,7 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
       void Promise.race([persist.current,new Promise(resolve=>setTimeout(resolve,1200))])
         .then(()=>callback.current({...current,sessions:[...current.sessions]},true))
     }
-  },[announce,teardown])
+  },[announce,teardown,stopSpeech])
   const init=(exercise:Exercise,plan:TrainingPlan,timerOnly:boolean)=>{
     flow.current=new WorkoutFlow(exercise,{...plan},timerOnly)
     draft.current={id:crypto.randomUUID(),exercise,plan:{...plan},sessions:[],createdAt:Date.now(),replayIds:[],ruleCounts:{}}
@@ -159,6 +196,6 @@ export function useWorkout(onDraft:(draft:WorkoutDraft,finished:boolean)=>void){
   },[inSession])
   const action=(fn:(f:WorkoutFlow,t:number)=>void)=>{const f=flow.current;if(!f)return;const t=performance.now();fn(f,t);publish(f.view(t),t)}
   return {videoRef,canvasRef,audioRef,view,loading,error,luminance,anchor,voiceEnabled,voiceStatus,replayStatus,start,timerOnly:flow.current?.timerOnly??false,
-    toggleVoice:()=>{enabled.current=!enabled.current;setVoiceEnabled(enabled.current);announce(enabled.current?'on':'off',true)},testVoice:()=>announce('test',true),
+    toggleVoice:()=>{stopSpeech();enabled.current=!enabled.current;setVoiceEnabled(enabled.current);announce(enabled.current?'on':'off',true)},testVoice:()=>{stopSpeech();announce('test',true)},
     pause:()=>action((f,t)=>f.pause(t)),resume:()=>action(f=>f.resume()),manualStart:()=>action((f,t)=>f.manualStart(t)),skipRest:()=>action(f=>f.nextAfterRest()),finish:()=>action((f,t)=>f.finish(t)),clear:()=>{teardown();flow.current=null;setView(null)}}
 }

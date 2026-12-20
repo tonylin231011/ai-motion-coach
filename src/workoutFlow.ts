@@ -1,3 +1,4 @@
+import { SquatCoach, type CoachLine } from './squatCoach'
 import { SquatDetector, type RepRecord } from './coachDetector'
 import { PushupDetector } from './pushupDetector'
 import { PlankDetector } from './plankDetector'
@@ -13,7 +14,7 @@ import type { TrainingPlan } from './workoutMetrics'
 export type FlowStage = 'ready' | 'countdown' | 'active' | 'paused' | 'rest' | 'summary'
 type Detector = SquatDetector | PushupDetector | PlankDetector | WallSitDetector | TwistDetector | ReverseCrunchDetector | CurlDetector
 type Stats = Pick<Session, 'repCount' | 'attemptCount' | 'records' | 'hold' | 'wallSit' | 'armCounts'>
-export type FlowView = { stage: FlowStage; group: number; countdown: number; remainingRest: number; snapshot: SquatSnapshot & {records: RepRecord[]}; feedback: VisualFeedback; elapsed: number; lastMiss: string; completed: number; revision: number }
+export type FlowView = { line?:CoachLine; stage: FlowStage; group: number; countdown: number; remainingRest: number; snapshot: SquatSnapshot & {records: RepRecord[]}; feedback: VisualFeedback; elapsed: number; lastMiss: string; completed: number; revision: number }
 const empty = (): SquatSnapshot => ({phase:'WAITING',repCount:0,attemptCount:0,averageKneeAngle:null,hipDisplacement:null,confidence:0,feedback:'摆好起始姿势，稳定后自动开始'})
 function makeDetector(exercise: Exercise, target: number, manual=false): Detector {
   switch(exercise){case 'pushup':return new PushupDetector();case 'plank':return new PlankDetector('assisted');case 'wall_sit':return new WallSitDetector(manual?'manual':'assisted',target*1000);case 'russian_twist':return new TwistDetector();case 'reverse_crunch':return new ReverseCrunchDetector();case 'dumbbell_curl':return new CurlDetector();default:return new SquatDetector()}
@@ -34,6 +35,8 @@ export class WorkoutFlow {
   revision=0
   private detector: Detector
   private preview: Detector
+  private coach=new SquatCoach()
+  private line?:CoachLine
   private snapshot=empty()
   private gate=new CueGate()
   feedback: VisualFeedback={key:'ready',text:'摆好起始姿势，稳定后自动开始',severity:'neutral',joints:[],bodyVisible:false,ready:false,depth:null}
@@ -78,6 +81,7 @@ export class WorkoutFlow {
   manualStart(t:number){if(this.stage==='ready'){this.stage='countdown';this.readyAt=t+3000;this.manualCountdown=true}}
   nextAfterRest(){if(this.stage!=='rest')return;this.stage='ready';this.preview=makeDetector(this.exercise,this.plan.target,this.timerOnly);this.stableSince=null;this.previousCenter=null;this.previousPoints=null;this.preparationFrames=[];this.absentSince=null;this.hasStarted=false;this.snapshot=empty()}
   private begin(t:number){
+    this.coach=new SquatCoach();this.line=undefined
     this.detector=makeDetector(this.exercise,this.plan.target,this.timerOnly)
     // Use actual observed stable frames to retain standing calibration at "go".
     // Warm-up movement/counts are never imported from the preview detector.
@@ -132,6 +136,18 @@ export class WorkoutFlow {
     else if(this.stage==='ready'||this.stage==='countdown')this.snapshot=this.preview.update(l,t,width,height)
     const fresh=poseFeedback(this.exercise,l,this.snapshot,width,height,luminance)
     this.feedback=this.gate.update(fresh,t)
+    if(this.exercise==='squat'){
+      if(this.stage==='active'){
+        this.line=this.coach.update({...this.snapshot,repCount:this.stats().repCount},fresh,t,this.plan.target)
+      }
+      // Never show a previous rep's verdict over a new movement or an obstructed frame.
+      if(fresh.depth===null || this.feedback.depth===null || ['fast','shallow'].includes(this.feedback.key)
+        || ['dark','no-person','near','legs-cropped','keypoints'].includes(this.feedback.key)){
+        this.feedback=['fast','shallow'].includes(fresh.key)
+          ? {...fresh,key:'observe',text:'按自己的节奏，稳稳地蹲下再起身',severity:'neutral',joints:[]}
+          : fresh
+      }
+    }
     if(fresh.bodyVisible)this.absentSince=null
     else this.absentSince??=t
     if(this.stage==='ready'||this.stage==='countdown'){
@@ -158,7 +174,8 @@ export class WorkoutFlow {
     const snapshot={...this.snapshot,...stats}
     if(this.stage==='paused' && snapshot.wallSit) snapshot.wallSit.currentMs=snapshot.wallSit.sets.at(-1)?.heldMs??0
     const feedback=this.stage==='paused'?{...this.feedback,key:'paused',text:this.pauseReason,severity:'stop' as const}:this.feedback
-    return {stage:this.stage,group:Math.min(this.plan.sets,this.sessions.length+1),countdown:Math.max(1,Math.ceil((this.readyAt-t)/1000)),remainingRest:Math.max(0,Math.ceil((this.restUntil-t)/1000)),snapshot,feedback,elapsed:this.hasStarted?this.elapsed(t):0,lastMiss:this.miss,completed:this.sessions.length,revision:this.revision}
+    const line=this.stage==='active'&&this.line&&t-this.line.at<3000?this.line:undefined
+    return {line,stage:this.stage,group:Math.min(this.plan.sets,this.sessions.length+1),countdown:Math.max(1,Math.ceil((this.readyAt-t)/1000)),remainingRest:Math.max(0,Math.ceil((this.restUntil-t)/1000)),snapshot,feedback,elapsed:this.hasStarted?this.elapsed(t):0,lastMiss:this.miss,completed:this.sessions.length,revision:this.revision}
   }
   latestRecords():RepRecord[]{return this.stats().records}
   get currentId(){return this.groupId}

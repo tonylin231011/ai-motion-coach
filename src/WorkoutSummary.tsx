@@ -1,3 +1,4 @@
+import { squatFocus } from './squatCoach'
 import { RepDetails } from './BrightUI'
 import { useEffect, useRef, useState } from 'react'
 import { EXERCISE_NAMES, isTimedExercise } from './types'
@@ -34,7 +35,7 @@ export function WorkoutSummary({draft,history,onSave,onDone,saved=false,error=''
   const form=Object.entries(draft.ruleCounts).sort((a,b)=>b[1]-a[1])[0]
   const formLabel=form&&form[1]>issue.count?(form[0]==='knees-in'?'膝盖方向':form[0]==='lean'?'躯干控制':null):null
   const title=formLabel??issue.title
-  const advice=formLabel?`观察到 ${form[1]} 个动作出现${formLabel}提示。下次先控制动作，必要时降低训练量；仅评价画面可见部位。`:issue.text
+  const advice=formLabel?`观察到 ${form[1]} 个动作出现${formLabel}提示。下次先控制动作，必要时降低训练量；仅评价画面可见部位。`:draft.exercise==='squat'&&q.observed?squatFocus(draft.sessions.flatMap(s=>s.records)):issue.text
   const share=async()=>{
     if(sharing.current)return;sharing.current=true
     try{

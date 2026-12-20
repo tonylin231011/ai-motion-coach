@@ -1,0 +1,97 @@
+import type { RepRecord } from './coachDetector'
+import type { SquatSnapshot } from './types'
+import type { VisualFeedback } from './poseFeedback'
+
+export type CoachLine = { text:string; clip:string; at:number; priority:boolean }
+const framing = new Set(['dark','near','no-person','legs-cropped','keypoints'])
+export function squatFocus(records:RepRecord[] = []) {
+  const quick=records.filter(r=>r.issue==='fast').length
+  const short=records.filter(r=>!r.valid).length
+  if(short && short>=quick) return `有 ${short} 次幅度偏小，下一组先在舒适范围内蹲稳。`
+  if(quick) return `有 ${quick} 次节奏偏快，下一组下蹲时试着数一、二。`
+  return records.length?'这组幅度和节奏都达标了，下一组保持这个节奏。':'先侧身站稳，让髋、膝和脚踝都入镜。'
+}
+
+// Per active segment. Never infer descent time from the full repetition duration.
+export class SquatCoach {
+  private seen=0
+  private last=-Infinity
+  private correction=''
+  private streak=0
+  private unclearSince:number|null=null
+  private uncertain=false
+  private form=''
+  private formSince=0
+  private warning=''
+  private line?:CoachLine
+  private said=new Map<string,number>()
+
+  update(s:SquatSnapshot, f:VisualFeedback, t:number, target:number) {
+    const newEvent=(s.feedbackId??0)>this.seen
+    this.seen=s.feedbackId??0
+    const blocked=framing.has(f.key)||!f.bodyVisible||s.confidence<.65
+    const lost=newEvent && s.cue==='unclear'
+    const moving=['DESCENDING','BOTTOM','ASCENDING'].includes(s.phase)
+    if(blocked||lost){
+      this.unclearSince??=t
+      if(moving||newEvent)this.uncertain=true
+      this.line=undefined
+      this.streak=0
+      this.form=this.warning=''
+      if(lost||newEvent||t-this.unclearSince>=900){
+        this.correction=''
+        this.say('unclear',framing.has(f.key)?f.text:'这下没看清，先站稳再来。',t,true)
+      }
+
+      return this.line
+    }
+    this.unclearSince=null
+    if(this.line?.clip==='unclear')this.line=undefined
+    if(f.key!==this.form){this.form=f.key;this.formSince=t}
+    if(moving && (f.key==='lean'||f.key==='knees-in') && t-this.formSince>=350)this.warning=f.key
+    if(newEvent){
+      const cue=this.uncertain?'unclear':this.warning||s.cue
+      this.uncertain=false
+      this.warning=''
+      this.line=undefined
+      const correction:Record<string,[string,string]>={
+        shallow:['shallow','刚才浅了点。下一次，在舒服的范围里再往下坐一点。'],
+        fast:['fast','刚才有点赶。下去时数一、二，再起。'],
+        fading:['fading','这两次比开头浅了点。累了就先歇一会儿。'],
+        rushing:['rushing','这两次快起来了。找回开头的节奏。'],
+        incomplete:['incomplete','先站稳，再开始下一次。'],
+        'knees-in':['', '刚才膝盖往里靠了。下一次，膝盖顺着脚尖。'],
+        lean:['','刚才上身往前倾得多。下一次先把幅度放小。'],
+      }
+      if(cue==='unclear'){
+        this.streak=0;this.correction=''
+        this.say('unclear','刚才没看清，这次先不评价。',t,true)
+      }else if(cue && correction[cue]){
+        this.streak=0;this.correction=cue
+        const [clip,text]=correction[cue]
+        this.say(clip,text,t,true)
+      }else if(cue){
+        this.streak++
+        const last=this.correction
+        this.correction=''
+        if(last==='fast'||last==='shallow'){
+          this.say('improved',last==='fast'?'对，这下慢下来了。就照这个节奏。':'对，这次蹲到位了。记住这个幅度。',t,true)
+        }else if(s.repCount===1)this.say('good1','好，第一下稳住了。',t)
+        else if(target-s.repCount===2 && target>=5)this.say('good2','还剩两次，稳住节奏！',t)
+        else if(this.streak>=3 && s.repCount===Math.ceil(target/2))this.say('good3','过半了，保持这个节奏。',t)
+      }
+    }
+    if(!moving&&!newEvent)this.uncertain=false
+    if(moving && this.line?.clip==='unclear')this.line=undefined
+    return this.line && t-this.line.at<3000?this.line:undefined
+  }
+  private say(clip:string,text:string,t:number,priority=false){
+    const key=clip||text
+    if(t-(this.said.get(key)??-Infinity)<(clip==='unclear'?12000:8000))return
+    if(t-this.last<(priority?1500:7500))return
+    this.said.set(key,t)
+    this.last=t
+    this.line={clip,text,at:t,priority}
+  }
+}
+

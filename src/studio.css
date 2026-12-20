@@ -27,3 +27,74 @@ body:has(.studio),main.studio.is-idle{background:#f8f8f3;color:#102e29}
 .studio .bottom-nav button[aria-current=page],.studio .exercise-row[aria-pressed=true]{color:#006a60;background:#e0f5eb}
 .studio .privacy-footer{background:#f8f8f3}
 .studio .primary-action,.studio .timer-only-start{background:#006658;color:white}
+
+/* One continuous camera surface. The video and skeleton keep identical bounds. */
+.studio.is-training{position:relative;padding:0;background:#102823;color:white;height:100dvh;overflow:hidden}
+.studio.is-training .camera-card{height:100dvh;position:relative;padding:0;margin:0}
+.studio.is-training .camera-stage{border-radius:0;background:#0f2723}
+.studio.is-training .camera-viewport{background:#102823}
+.studio.is-training .camera-feed,.studio.is-training .skeleton-canvas{object-fit:contain}
+.studio.is-training .camera-viewport:after{background:linear-gradient(#041916ec,#05171399 17%,transparent 34%,transparent 65%,#061a16db 85%,#0b211f),rgba(0,0,0,var(--camera-shade))}
+.studio.is-training .topbar{position:absolute;inset:env(safe-area-inset-top) 15px auto;z-index:9}
+.studio.is-training .topbar :is(h1,button){background:#0b2420aa;color:#fff;border:1px solid #ffffff42}
+.studio.is-training .camera-overlay-bottom{inset:calc(66px + env(safe-area-inset-top)) 0 auto;padding:0 20px;background:transparent;color:white;display:block;text-align:left}
+.studio .coach-cue small{display:flex;align-items:center;gap:6px;color:#afffe0;font-weight:bold;font-size:13px;text-shadow:0 1px 4px #000}
+.studio .coach-cue small:before{width:24px;height:24px;background-color:transparent}
+.studio .coach-cue strong{display:block;color:white;line-height:1.35;margin-top:4px;font-size:clamp(19px,5.6vw,24px);text-shadow:0 1px 5px #000,0 1px 14px #0009;text-align:left}
+.studio .cue-caution small{color:#ffd599}
+.studio.is-training .camera-overlay-top{inset:auto 19px calc(92px + env(safe-area-inset-bottom));display:flex;align-items:stretch;gap:5px;color:white;text-shadow:0 1px 5px #000}
+.studio .camera-overlay-top .live-status{position:absolute;inset:0 0 auto auto;color:white;background:#081b19b3;padding:6px 10px}
+.studio .training-hud{display:flex;justify-content:flex-start;align-items:center;gap:8px}
+.studio .count-ring,.studio .hud-reps{display:flex;align-items:baseline;flex-direction:row;justify-content:flex-start;width:auto;height:auto;gap:10px;background:none!important;padding:0;border:0;box-shadow:none}
+.studio.is-training .hud-reps strong{font-size:clamp(38px,6svh,56px);color:white}
+.studio.is-training .hud-reps>span{color:white;max-width:110px;text-align:left;font-size:13px}
+.studio .camera-overlay-top .attempt-reason,.studio .arm-caption{background:none;color:white;text-align:left;padding:0}
+.studio .camera-overlay-top .quality-strip{background:none;padding:0;max-width:100%;flex-wrap:nowrap;gap:4px}
+.studio .quality-strip i{flex:1;height:5px;background:#ffffff57}
+.studio .quality-strip .good{background:#a6f4ce}
+.studio .quality-strip .caution{background:#ffbd72}
+.studio .quality-strip .miss{background:#ff7867}
+.studio .flow-overlay{background:transparent;width:100%;inset:0;padding:0 14px;justify-content:center}
+.studio .flow-overlay>strong,.studio .flow-overlay>p,.studio .flow-overlay .secondary{background:#102a25e8;color:white;border-radius:20px;padding:8px 14px}
+.studio .flow-overlay>strong{font-size:20px}
+.studio .flow-overlay .secondary{color:#acffda;border:1px solid #97c5b2}
+.studio .stage-ready{justify-content:flex-end;padding-bottom:calc(156px + env(safe-area-inset-bottom));gap:5px}
+.studio .stage-ready>strong,.studio .stage-ready>p{display:none}
+.studio .stage-ready:before{content:'';position:absolute;inset:23% 22% 34%;border:2px dashed #ffffff96;border-radius:32%;pointer-events:none}
+.studio .training-actions{position:absolute;z-index:6;inset:auto 16px calc(16px + env(safe-area-inset-bottom));margin:0}
+.studio .hold-finish{background:#ffffff14;border:1px solid #ffffff80;color:white}
+.studio .hold-finish span{color:#d5e5de}
+.studio .voice-inline{display:none}
+.studio .voice-inline.voice-error,.studio .camera-card>.error{display:flex;position:absolute;z-index:8;top:35%;left:5%;max-width:90%;padding:8px 14px;border-radius:18px;background:#fff;color:#132e27}
+.studio .training-metrics{position:absolute;bottom:calc(91px + env(safe-area-inset-bottom));right:18px;z-index:5;display:flex;color:white;gap:8px;padding:0;text-shadow:0 1px 5px #000}
+.studio .training-metrics strong,.studio .training-metrics span{font-size:12px;color:white}
+.studio .training-metrics span,.studio .training-metrics div:last-child:not(:nth-child(2)){display:none}
+.studio .depth-meter{bottom:32%;height:24%}
+.studio .timer-only-message{background:#183c34;color:white}
+.studio .timer-only-message small,.studio .timer-only-message .exercise-icon{color:#a6f4ce}
+@media(max-height:550px) and (orientation:landscape){
+.studio.is-training .topbar{min-height:46px}
+.studio.is-training .camera-overlay-bottom{top:56px;width:35%}
+.studio.is-training .camera-overlay-top{left:18px;right:auto;width:34%;bottom:16px}
+.studio .training-actions{left:auto;width:36%;bottom:14px}
+.studio .training-actions button{font-size:14px;min-height:48px}
+.studio .flow-overlay{width:34%;left:auto;padding:0 8px 14px}
+.studio .flow-overlay:before,.studio .training-metrics{display:none}
+.studio .stage-ready{padding-bottom:80px}
+.studio .coach-cue strong{font-size:18px}
+}
+
+.studio .plan-editor summary{line-height:44px}
+.studio .depth-meter{top:37%;bottom:auto;height:25%;right:12px}
+.studio .camera-overlay-top .training-hud{align-items:flex-start}
+.studio .camera-overlay-top .attempt-reason{max-width:68%;line-height:1.3}
+.studio .camera-overlay-top .live-status{max-width:37%}
+.studio .training-metrics div:first-child strong:before{content:'标准率 ';font-weight:400}
+.studio .training-metrics div:nth-child(2){display:none}
+.studio .camera-overlay-top .live-elapsed{display:inline;margin:0 0 0 5px;width:auto}
+.studio .camera-overlay-top:has(.arm-caption) .arm-caption{margin:0}
+.studio .camera-overlay-top .live-status{max-width:none}
+.studio .camera-overlay-top .hud-reps{max-width:60vw}
+.studio .stage-ready:before{pointer-events:none}
+@media(max-width:365px),(max-height:550px){.studio .camera-overlay-top .live-elapsed{display:none}}
+@media(orientation:landscape) and (max-height:550px){.studio .camera-overlay-top .hud-reps{max-width:22vw}}

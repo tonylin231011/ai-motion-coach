@@ -1,0 +1,99 @@
+body:has(.studio),main.studio.is-idle,.studio.is-training{background:#0c0d0f;color:#f6f6f7;--ink:#fff;--muted:#b1b4bc;--green:#ff6034;--accent:#ff6034;--panel:#191b1f;color-scheme:dark}
+.studio .topbar h1,.studio.is-idle .topbar h1,.studio h2,.studio h3{color:white}
+.studio.is-idle .topbar{position:relative;z-index:3;margin:0;padding:12px 0}
+.studio.is-idle .topbar h1{font:italic 950 21px Arial;letter-spacing:-1px;gap:8px}
+.studio.is-idle .topbar h1:before{content:none}
+.studio .mark{display:flex;gap:3px;align-items:end;transform:skew(-20deg);margin:0 3px}
+.studio .mark i{background:var(--accent);width:6px;height:20px}
+.studio .mark i:first-child{height:11px}.studio .mark i:last-child{height:15px}
+.studio .sync-status-mini button{color:white}
+.studio .sync-dot-button{border:1px solid #ffffff35;background:#131519ab}
+.studio .recommendation{margin:-68px -22px 0;padding:0 22px 14px;border-radius:0;background:#0c0d0f}
+.studio .hero-body{position:relative;min-height:clamp(330px,56svh,555px);display:flex;align-items:end;margin:0 -22px;padding:78px 22px 10px;isolation:isolate}
+.studio .hero-body:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0c0d0f 0%,#0c0d0f96 19%,transparent 48%,#0c0d0f00 80%,#0c0d0fb5),linear-gradient(90deg,#090a0da1,transparent 78%)}
+.studio .recommendation:has(img):after{display:none}
+.studio .squat-photo{object-position:57% 45%}
+.studio .plan-copy{min-height:0;padding:0;width:100%}
+.studio .plan-copy small,.studio .weekly small,.studio .eyebrow{font:700 12px Arial,sans-serif;letter-spacing:2px;color:#ff784f}
+.studio .plan-copy small:before{content:'';display:inline-block;width:23px;height:3px;background:#ff6034;vertical-align:middle;margin-right:9px}
+.studio .plan-copy h3{margin:9px 0 20px;max-width:100%;font-size:clamp(40px,12vw,64px);font-weight:950;letter-spacing:-2px;line-height:1.1;text-shadow:0 2px 20px #0006}
+.studio .plan-copy h3 em{display:block;font:bold italic 15px Arial;letter-spacing:2px;margin-top:8px;color:#e1e2e6}
+.studio .stats-line{display:grid;grid-template-columns:repeat(3,1fr)}
+.studio .stats-line>div{display:grid;gap:1px;text-align:left}
+.studio .stats-line>div+div{padding-left:22px;border-left:1px solid #ffffff42}
+.studio .stats-line b{font:italic 900 35px/1 Arial;letter-spacing:-1px}
+.studio .stats-line span{font-size:12px;color:#d4d4d9}
+.studio .plan-editor summary{top:auto;bottom:82px;right:20px;line-height:44px;padding:0 8px;background:none;color:#bfc1c8;font-size:13px;list-style:none}
+.studio .plan-editor summary:after{content:' ↗';font-size:16px}
+.studio .plan-editor[open]>div{background:#22252b;padding:14px;margin-bottom:12px}
+.studio .plan-editor input{background:#101113;color:white;border-color:#444}
+.studio .plan-editor[open] summary{bottom:auto;top:78px;background:#111c}
+.studio .brief{display:flex;align-items:center;gap:10px;margin:6px 92px 9px 0;min-height:46px}
+.studio .brief p{color:#e0e0e5;font-size:13px;line-height:1.5}
+.studio .recommendation-start,.studio.is-training .pause-action,.studio .primary-action{background:linear-gradient(110deg,#ff7642,#ff4b21);color:#120f0d;min-height:56px;border-radius:16px;font-weight:850}
+.studio .recommendation-start{display:flex;align-items:center;justify-content:center;gap:8px}
+.studio .recommendation-start:before{border-left-color:#101010}
+.studio .suggestion-pose{width:58%;height:65%;right:0;top:16%;background:radial-gradient(ellipse,#ff58172e,transparent 70%)}
+.studio .suggestion-pose .exercise-icon{color:#ff7142;transform:rotate(-8deg)}
+.studio .setup-note{color:#bfc1c8;background:none;border:none;padding:0 0 18px;justify-content:center;font-size:12px;gap:7px}
+.studio .setup-note svg{width:16px;height:16px}
+.studio .weekly{background:linear-gradient(120deg,#202226,#15161a);border:1px solid #ffffff12;border-radius:19px;padding:16px 18px}
+.studio .weekly header{display:flex;justify-content:space-between;align-items:baseline}
+.studio .weekly small{color:#bfc1c8;letter-spacing:0}
+.studio .week-strip{margin:12px 0 0}
+.studio .week-strip>div{color:#bebfc7;flex-direction:column-reverse}
+.studio .week-strip i{height:23px;width:23px;background:#313239;border:0;display:grid;place-items:center}
+.studio .week-strip i.done{background:#ff6437;color:#111}
+.studio .week-strip i.done:after{content:'✓';font-weight:900}
+.studio .week-strip i.today{outline:2px solid #ff6437;outline-offset:2px}
+.studio .privacy-footer,.studio .bottom-nav{background:#101114f7;color:#aaacb2;border-color:#ffffff14}
+.studio .bottom-nav button{color:#b7b8bd}
+.studio .bottom-nav button[aria-current=page]{background:none;color:#ff7548}
+.studio :is(.exercise-groups,.continue-grid button,.summary-sets,.tempo,.rep-details,.replay-card,.settings-card,.history-totals>div,.history-entry,.activity,.summary-totals>div,.notice,.filter-summary,.empty-history){background:var(--panel);color:white;border-color:#ffffff17}
+.studio :is(.exercise-row,.continue-section,.continue-grid button,.settings-card,.history-entry,.activity,.rep-details,.workout-summary,.history-totals) :is(strong,h3,h4,summary,b){color:#f6f6f7}
+.studio :is(.exercise-row,.continue-grid button,.settings-card,.history-entry,.activity,.rep-details,.workout-summary,.history-totals) :is(small,span,p,label),.studio .history-note,.studio .tempo p{color:#c2c4cc}
+.studio .exercise-row{color:white;border-color:#ffffff14;background:none}
+.studio .exercise-row[aria-pressed=true]{background:#38231e;color:#ff815a}
+.studio .exercise-icon,.studio .exercise-groups h3,.studio .share-action{color:#ff794b}
+.studio .secondary,.studio .timer-only-start{background:#303238;color:white;border-color:#ffffff29}
+.studio .summary-score{background:linear-gradient(120deg,#ff8049,#fe4f22);color:#110e0c}
+.studio .summary-score p,.studio .summary-score strong,.studio .summary-score strong small{color:#110e0c}
+.studio .summary-score>strong{font:italic 950 78px/1.1 Arial;letter-spacing:-4px}
+.studio .summary-score h3{background:#111;color:white}
+.studio .workout-summary header .eyebrow,.studio .improvement small{color:#ff8257;background:none}
+.studio .improvement{background:#281c19;border-color:#ff5d3438}
+.studio .tempo-chart>span{color:#fff}
+.studio .heat-0{background:#33343a}.studio .heat-1{background:#80361f}.studio .heat-2{background:#bf4823}.studio .heat-3{background:#ff682e}.studio .heat-4{background:#ffb88e}
+.studio .camera-viewport,.studio.is-training .camera-stage,.studio.is-training .camera-viewport{background:#0a0b0c}
+.studio.is-training .camera-viewport:after{background:linear-gradient(#050607ed,#0708098f 19%,transparent 35%,transparent 63%,#08090ae6 86%,#09090b),rgba(0,0,0,var(--camera-shade))}
+.studio.is-training .topbar :is(h1,button),.studio .camera-overlay-top .live-status,.studio .flow-overlay>p,.studio .flow-overlay>strong{background:#121316cc}
+.studio .coach-cue small{color:#ff9363}
+.studio .coach-cue small:before{background-color:#e94b16}
+.studio .hold-finish{border-radius:16px}
+.studio.is-training .hud-reps strong{font-style:italic}
+.studio .flow-overlay .secondary{background:#14151ae8;color:white;border-color:#ffffff70}
+.studio .timer-only-message{background:#16171a}
+.studio .timer-only-message .exercise-icon{color:#ff7548}
+@media(min-width:700px){.studio .squat-photo{object-position:50% 38%}}
+@media(max-height:680px){.studio .hero-body{min-height:320px}.studio .plan-copy h3{margin-bottom:12px}}
+
+.studio.is-idle{overflow-x:clip}
+.studio .week-strip i.today:not(.done){background:#292b31}
+.studio .week-strip i.today.done{background:#ff6437}
+.studio .continue-grid button{border-color:#303238}
+.studio .hero-body{min-height:clamp(308px,51svh,520px)}
+.studio .weekly{padding:13px 16px}
+.studio .setup-note{padding-bottom:12px}
+.studio .plan-copy h3{margin-bottom:16px}
+@media(max-width:380px){main.studio.is-idle{padding-inline:16px}.studio .recommendation{margin-inline:-16px;padding-inline:16px}.studio .hero-body{margin-inline:-16px;padding-inline:16px}}
+
+.studio .notice+.recommendation{margin-top:12px}
+.studio .notice button,.studio .history-filters button,.studio .activity-nav button{background:#303137;color:#f8f8f8;border-color:#42434a}
+.studio .history-filters button[aria-pressed=true]{background:#ff693e;color:#111}
+.studio .workout-summary h2{color:white}
+.studio .workout-summary .summary-score :is(p,strong,small){color:#101113}
+.studio .workout-summary .improvement small{color:#ff946d}
+.studio .summary-score>strong{letter-spacing:-2px}
+.studio .settings-card input:not([type=file]),.studio .settings-card select{color:#fff;background:#111215;border-color:#41424a}
+.studio .plan-editor[open] summary{top:68px}
+.studio .continue-grid button{border:1px solid #393a3f}

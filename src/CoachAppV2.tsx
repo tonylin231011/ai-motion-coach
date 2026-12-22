@@ -1,3 +1,9 @@
+import wall_sitPhoto from './athletes/wall_sit.webp'
+import plankPhoto from './athletes/plank.webp'
+import pushupPhoto from './athletes/pushup.webp'
+import dumbbell_curlPhoto from './athletes/dumbbell_curl.webp'
+import russian_twistPhoto from './athletes/russian_twist.webp'
+import reverse_crunchPhoto from './athletes/reverse_crunch.webp'
 import squatPhoto from './power.webp'
 import { WeekStrip, RecentExercises, QualityStrip } from './BrightUI'
 import { historyOverview } from './workoutMetrics'
@@ -15,6 +21,15 @@ import { downloadHistoryExport, importHistoryExport } from './historyExport'
 import { readDraft, saveDraft, type WorkoutDraft } from './localWorkout'
 import { deltaLabel, previousSession, quality, recommendation, QUALITY_NOTE, type TrainingPlan } from './workoutMetrics'
 const GROUPS:{name:string;exercises:Exercise[]}[]=[{name:'腿部',exercises:['squat','wall_sit']},{name:'核心',exercises:['plank','reverse_crunch','russian_twist']},{name:'上肢',exercises:['pushup','dumbbell_curl']}]
+const heroPhotos:Record<Exercise,string>={squat:squatPhoto,wall_sit:wall_sitPhoto,plank:plankPhoto,pushup:pushupPhoto,dumbbell_curl:dumbbell_curlPhoto,russian_twist:russian_twistPhoto,reverse_crunch:reverse_crunchPhoto}
+const openingCue:Record<Exclude<Exercise,'squat'>,string>={
+  wall_sit:'背贴墙，双脚踩稳，再开始计时。',
+  plank:'让肩和髋入镜，保持自然呼吸。',
+  pushup:'侧身对准镜头，让肩、肘和手腕都入镜。',
+  dumbbell_curl:'双臂都入镜，左右手分别计次。',
+  russian_twist:'正对镜头，向左、向右各计一次。',
+  reverse_crunch:'侧身躺好，让肩、髋和膝盖都入镜。',
+}
 const angleLabel=(e:Exercise)=>e==='russian_twist'?'正面拍摄':'侧面拍摄'
 function syncDisplay(text:string){
   if(/等待联网/.test(text))return {label:'待同步（离线）',kind:'offline',retry:true}
@@ -86,13 +101,13 @@ export default function CoachAppV2(){
 
         {pending&&<div className="notice"><p>上次还有 {pending.sessions.length} 组总结待保存。</p><button onClick={()=>{setSummary(pending);setSummarySaved(false)}}>继续上次总结</button></div>}
         <section className="recommendation" aria-label="今日建议">
-          <div className="hero-body">{exercise==='squat'?<img className="squat-photo" src={squatPhoto} alt=""/>:<div className="suggestion-pose"><ExerciseIcon exercise={exercise}/></div>}
+          <div className="hero-body" data-motion={exercise}><img className="squat-photo" src={heroPhotos[exercise]} alt=""/>
           <div className="plan-copy"><small>今日建议</small>
             <h3>{exercise==='squat'?'徒手深蹲':EXERCISE_NAMES[exercise]}<em>{{squat:'SQUAT',pushup:'PUSH-UP',plank:'PLANK',wall_sit:'WALL SIT',russian_twist:'RUSSIAN TWIST',reverse_crunch:'REVERSE CRUNCH',dumbbell_curl:'DUMBBELL CURL'}[exercise]}</em></h3>
             <div className="stats-line"><div><b>{plan.sets}</b><span>训练组数</span></div><div><b>{plan.target}</b><span>{timed?'每组秒数':'每组次数'}</span></div><div><b>{plan.sets>1?plan.restSeconds:'—'}</b><span>组间休息 / 秒</span></div></div>
           </div></div>
         <div className="brief">
-          <p>{exercise==='squat'?(previous?.records.length?'上次'+squatFocus(previous.records).replace('这组','').replace('下一组','今天'): '跟着声音，慢慢下，稳稳起。'):timed?'保持呼吸，稳住姿势。':'控制节奏，完成每一次动作。'}</p>
+          <p>{exercise==='squat'?(previous?.records.length?'上次'+squatFocus(previous.records).replace('这组','').replace('下一组','今天'): '跟着声音，慢慢下，稳稳起。'):openingCue[exercise]}</p>
         </div>
           <div className="recommendation-bottom"><button className="recommendation-start" onClick={()=>begin()} disabled={coach.loading}>{coach.loading?'准备中':'开始训练'}</button></div>
           <details className="plan-editor" key={exercise}><summary>调整计划</summary><div><label>组数<input disabled={coach.loading} type="number" inputMode="numeric" min="1" max="10" defaultValue={plan.sets} onBlur={e=>{e.currentTarget.value=String(plan.sets)}} onChange={e=>mutatePlan({sets:Math.max(1,Math.min(10,Math.round(Number(e.target.value))||1))})}/></label><label>{timed?'每组秒数':'每组次数'}<input disabled={coach.loading} type="number" inputMode="numeric" min={timed?10:1} max={timed?120:100} defaultValue={plan.target} onBlur={e=>{e.currentTarget.value=String(plan.target)}} onChange={e=>mutatePlan({target:Math.max(timed?10:1,Math.min(timed?120:100,Math.round(Number(e.target.value))||1))})}/></label><label>休息秒数<input disabled={coach.loading} type="number" inputMode="numeric" min="10" max="180" defaultValue={plan.restSeconds} onBlur={e=>{e.currentTarget.value=String(plan.restSeconds)}} onChange={e=>mutatePlan({restSeconds:Math.max(10,Math.min(180,Math.round(Number(e.target.value))||10))})}/></label></div></details>

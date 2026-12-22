@@ -97,3 +97,20 @@ body:has(.studio),main.studio.is-idle,.studio.is-training{background:#0c0d0f;col
 .studio .settings-card input:not([type=file]),.studio .settings-card select{color:#fff;background:#111215;border-color:#41424a}
 .studio .plan-editor[open] summary{top:68px}
 .studio .continue-grid button{border:1px solid #393a3f}
+
+/* Preserve the supporting arms and legs in wide poses. */
+.studio .hero-body:not([data-motion=squat]) .squat-photo{
+ object-position:96% 24%;
+ mask-image:linear-gradient(to bottom,black 76%,transparent);
+}
+.studio .hero-body:is([data-motion=wall_sit],[data-motion=russian_twist]) .squat-photo{
+ top:38px;height:calc(100% - 38px);
+ mask-image:linear-gradient(transparent,black 9%,black 72%,transparent);
+}
+.studio .hero-body:is([data-motion=pushup],[data-motion=plank],[data-motion=reverse_crunch]) .squat-photo{
+ max-height:100vw;object-position:100% 45%;
+}
+@media(min-aspect-ratio:6/5){
+ .studio .hero-body:not([data-motion=squat]) .squat-photo{object-fit:contain;object-position:right center}
+}
+

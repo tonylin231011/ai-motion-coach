@@ -15,3 +15,4 @@ import './b2.css'
 import './studio.css'
 
 import './power.css'
+import './gym.css'

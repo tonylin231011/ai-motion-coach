@@ -1,3 +1,4 @@
+import Gym from './Gym'
 import wall_sitPhoto from './athletes/wall_sit.webp'
 import plankPhoto from './athletes/plank.webp'
 import pushupPhoto from './athletes/pushup.webp'
@@ -7,7 +8,7 @@ import reverse_crunchPhoto from './athletes/reverse_crunch.webp'
 import squatPhoto from './power.webp'
 import { WeekStrip, RecentExercises, QualityStrip } from './BrightUI'
 import { historyOverview } from './workoutMetrics'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { squatFocus } from './squatCoach'
 import { ExerciseIcon, Icon } from './CoachIcons'
 import { SyncPanel } from './SyncPanel'
@@ -38,9 +39,10 @@ function syncDisplay(text:string){
   return {label:'',kind:text.startsWith('云端已同步')?'ok':'local',retry:false}
 }
 function localGoal(){try{return Math.max(1,Math.min(7,Number(localStorage.getItem('motion-coach.week-goal.v2'))||5))}catch{return 5}}
+const gymRoute=()=>location.hash==='#gym'||location.hash.startsWith('#gym/')
 export default function CoachAppV2(){
   const [history,setHistory]=useState(readHistory),[exercise,setExercise]=useState<Exercise>('squat')
-  const [page,setPage]=useState<'train'|'history'|'settings'>('train'),[planOverride,setPlanOverride]=useState<TrainingPlan|null>(null)
+  const [page,setPage]=useState<'train'|'gym'|'history'|'settings'>(gymRoute()?'gym':'train'),[planOverride,setPlanOverride]=useState<TrainingPlan|null>(null)
   const [pending,setPending]=useState<WorkoutDraft|null>(readDraft),[summary,setSummary]=useState<WorkoutDraft|null>(null),[summarySaved,setSummarySaved]=useState(false)
   const [saveError,setSaveError]=useState(''),[notice,setNotice]=useState(''),[syncStatus,setSyncStatus]=useState('准备同步'),[weeklyTarget,setWeeklyTarget]=useState(localGoal)
   const syncArea=useRef<HTMLDivElement>(null),saving=useRef(false)
@@ -48,6 +50,17 @@ export default function CoachAppV2(){
   const previous=previousSession(history,exercise)
   const coach=useWorkout((draft,finished)=>{setPending(draft);if(finished){setSummary(draft);setSummarySaved(false);setSaveError('');window.scrollTo(0,0)}})
   const view=coach.view,running=!!view&&view.stage!=='summary',timed=isTimedExercise(exercise),sync=syncDisplay(syncStatus)
+  useEffect(()=>{
+    if(page==='gym'&&!gymRoute())window.history.replaceState(null,'','#gym')
+    if(page!=='gym'&&gymRoute())window.history.replaceState(null,'',location.pathname+location.search)
+    const navigate=()=>{
+      if(running||summary||coach.loading)return
+      if(gymRoute())setPage('gym')
+      else if(page==='gym')setPage('train')
+    }
+    window.addEventListener('hashchange',navigate)
+    return ()=>window.removeEventListener('hashchange',navigate)
+  },[page,running,summary,coach.loading])
   const choose=(kind:Exercise)=>{setExercise(kind);setPlanOverride(null);window.scrollTo({top:0,behavior:'smooth'})}
   const begin=(timerOnly=false)=>{if(pending){setSummary(pending);setSummarySaved(false);return}void coach.start(exercise,plan,timerOnly)}
   const retrySync=()=>{
@@ -84,7 +97,7 @@ export default function CoachAppV2(){
       <section className="settings-card"><h3>教练语音</h3><div className="setting-actions"><button className="secondary" onClick={coach.toggleVoice} aria-pressed={coach.voiceEnabled}>语音：{coach.voiceEnabled?'开':'关'}</button><button className="secondary" onClick={coach.testVoice}>试听</button></div><p role="status">{coach.voiceStatus}</p></section>
       <div ref={syncArea}><SyncPanel onSynced={()=>setHistory(readHistory())} onStatusChange={setSyncStatus} disabled={running||coach.loading}/></div>
       <section className="settings-card"><h3>训练目标</h3><label className="weekly-goal">每周训练天数<select value={weeklyTarget} onChange={e=>{const value=Number(e.target.value);try{localStorage.setItem('motion-coach.week-goal.v2',String(value));setWeeklyTarget(value)}catch{setNotice('暂时无法保存本机目标')}}}>{[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n} 天</option>)}</select></label><p>这是可调整的记录目标，不是个性化运动处方。</p></section>
-      <section className="settings-card"><h3>数据与隐私</h3><p>画面仅在本机识别，不会上传。换网址后，先在旧站导出记录，再在这里导入。GitHub Pages 仅托管网页，云端备份需要另外配置可用的同步服务。</p><button className="secondary" onClick={exportHistory} disabled={!history.length}><Icon name="export"/>导出全部训练记录</button>
+      <section className="settings-card"><h3>数据与隐私</h3><p>画面仅在本机识别，不会上传。换网址后，先在旧站导出记录，再在这里导入。GitHub Pages 仅托管网页，云端备份需要另外配置可用的同步服务。</p><p>健身房的器械照片、笔记和组数只存此浏览器，不包含在下方导出或云端备份中。</p><button className="secondary" onClick={exportHistory} disabled={!history.length}><Icon name="export"/>导出全部训练记录</button>
         <label className="history-import">导入训练记录<input type="file" accept=".json,application/json" onChange={async e=>{
           const input=e.currentTarget,file=input.files?.[0];if(!file)return
           try{if(file.size>20*1024*1024)throw Error('文件超过 20MB，请分批导入')
@@ -95,6 +108,7 @@ export default function CoachAppV2(){
       {notice&&<p className="notice" role="status">{notice}</p>}
     </section>
     {summary&&<WorkoutSummary draft={summary} history={history} saved={summarySaved} onSave={save} onDone={()=>{setSummary(null);coach.clear();setPage('history')}} error={saveError||coach.error}/>}
+    {page==='gym'&&!running&&!summary&&<Gym/>}
     {page==='history'&&!running&&!summary&&<TrainingHistory sessions={history} onSelect={openHistory} weeklyTarget={weeklyTarget}/>}
     <section className="training-page" hidden={page!=='train'||!!summary} aria-label="训练">
       {!running&&<>
@@ -139,6 +153,6 @@ export default function CoachAppV2(){
         {running&&coach.error&&<p className="error" role="alert">{coach.error}</p>}
       </div>
     </section>
-    {!running&&!summary&&<><p className="privacy-footer">画面仅在本机识别，不会上传</p><nav className="bottom-nav" aria-label="主导航">{(['train','history','settings'] as const).map(item=><button key={item} disabled={coach.loading} aria-current={page===item?'page':undefined} onClick={()=>{setPage(item);window.scrollTo(0,0)}}><Icon name={item}/><span>{item==='train'?'训练':item==='history'?'记录':'设置'}</span></button>)}</nav></>}
+    {!running&&!summary&&<>{page!=='gym'&&<p className="privacy-footer">画面仅在本机识别，不会上传</p>}<nav className="bottom-nav" aria-label="主导航">{(['train','gym','history','settings'] as const).map(item=><button key={item} disabled={coach.loading} aria-current={page===item?'page':undefined} onClick={()=>{setPage(item);window.scrollTo(0,0)}}><Icon name={item}/><span>{item==='train'?'训练':item==='gym'?'健身房':item==='history'?'记录':'设置'}</span></button>)}</nav></>}
   </main>
 }

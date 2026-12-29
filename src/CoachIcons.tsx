@@ -23,6 +23,7 @@ export function ExerciseIcon({ exercise }: { exercise: Exercise }) {
 }
 
 const paths = {
+  gym: 'M3 21h18M5 21V3h14v18M9 4v6l-2 3m8-9v6l2 3M8 17h8M12 17v4',
   train: 'M5 8v8m-3-6v4m17-6v8m3-6v4M5 12h14',
   history: 'M5 20V10m7 10V4m7 16v-7',
   settings: 'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',

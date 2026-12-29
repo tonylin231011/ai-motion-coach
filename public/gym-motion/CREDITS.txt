@@ -1,0 +1,38 @@
+AI Motion Coach gym teaching materials
+
+The original MP4 loops and JPG posters in this folder are by
+SportsReflector, Open 3D Exercise Animation Library, v1.0.
+https://sportsreflector.com/animations
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The files are unchanged. Localized descriptions and playback controls
+are provided separately by AI Motion Coach.
+
+https://sportsreflector.com/animations/machine-chest-press
+https://sportsreflector.com/animations/machine-pec-deck
+https://sportsreflector.com/animations/machine-lat-pulldown-wide
+https://sportsreflector.com/animations/machine-row-chest-supported
+https://sportsreflector.com/animations/machine-assisted-pullup
+https://sportsreflector.com/animations/machine-shoulder-press
+https://sportsreflector.com/animations/machine-leg-press
+https://sportsreflector.com/animations/machine-leg-extension
+https://sportsreflector.com/animations/machine-seated-leg-curl
+https://sportsreflector.com/animations/machine-hip-abduction
+https://sportsreflector.com/animations/machine-hip-adduction
+https://sportsreflector.com/animations/machine-glute-bridge
+https://sportsreflector.com/animations/machine-crunch
+https://sportsreflector.com/animations/cable-pushdown-rope
+
+Machine Lateral Raise (lateral-1.svg, lateral-2.svg, lateral-3.svg)
+Workout Guide by Bryl Lim, building on the original Everkinetic artwork.
+https://bryllim.github.io/workout-guide/exercises/machine-lateral-raise/
+https://github.com/everkinetic/data
+Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+The original SVGs are presented in the sequence 3, 2, 1, 2.
+The frames and this sequence remain available under CC BY-SA 4.0.
+
+Front and back muscle paths from Body Muscles by Ivan Vulović.
+https://github.com/vulovix/body-muscles/tree/15c8085ee97cb94c51f92c75224416b15f955b5c
+Path data was extracted, regrouped and recolored by AI Motion Coach.
+The Apache 2.0 license and notice are in Apache-2.0.txt and NOTICE.txt.

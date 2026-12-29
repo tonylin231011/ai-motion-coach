@@ -6,18 +6,54 @@ import { lateralFrame, lessons, phaseAt, phaseTime, type Lesson } from './gymLes
 const assets=import.meta.env.BASE_URL+'gym-motion/'
 export const posterFor=(id:string)=>assets+(id==='lateral'?'lateral-2.svg':lessons[id].clip+'.jpg')
 
-const MuscleMap=memo(function MuscleMap({lesson}:{lesson:Lesson}){
+function AnatomyView({lesson,focus='both'}:{lesson:Lesson;focus?:'both'|'primary'|'secondary'}){
   const matches=(id:string,names:string[])=>names.some(name=>id.startsWith(name+'-'))
-  return <aside className="gm-map" aria-label="训练肌群">
-    <div className="gm-body">
-      <svg viewBox="-1 0 73 93" role="img" aria-label={'正背面肌群示意，主练'+lesson.target+(lesson.assist?'，辅助'+lesson.assist:'')}>
-        {anatomy.map(([id,path])=><path key={id} d={path}
-          fill={matches(id,lesson.primary)?'#ff513e':matches(id,lesson.secondary)?'#ffc566':'#798193'}/>)}
-      </svg>
-      <div><span>正面</span><span>背面</span></div>
-    </div>
+  return <div className="gm-body">
+    <svg viewBox="-1 0 73 93" role="img" aria-label={'正背面肌群示意，主练'+lesson.target+(lesson.assist?'，辅助'+lesson.assist:'')}>
+      {anatomy.map(([id,path])=><path key={id} d={path}
+        fill={focus!=='secondary'&&matches(id,lesson.primary)?'#ff513e':focus!=='primary'&&matches(id,lesson.secondary)?'#ffc566':'#798193'}/>)}
+    </svg>
+    <div><span>正面</span><span>背面</span></div>
+  </div>
+}
+
+const MuscleMap=memo(function MuscleMap({lesson,name}:{lesson:Lesson;name:string}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [focus,setFocus]=useState<'both'|'primary'|'secondary'>('both')
+  function enlarge(){
+    setFocus('both')
+    const el=dialog.current
+    if(!el)return
+    if(typeof el.showModal==='function')el.showModal()
+    else el.setAttribute('open','')
+  }
+  function close(){
+    const el=dialog.current
+    if(el?.close)el.close()
+    else el?.removeAttribute('open')
+  }
+  const groups=<>
     <div className="gm-group"><small>主练</small><b>{lesson.target}</b><span>{lesson.location}</span></div>
     {lesson.assist&&<div className="gm-group gm-secondary"><small>辅助</small><b>{lesson.assist}</b></div>}
+  </>
+  return <aside className="gm-map" aria-label="训练肌群">
+    <button className="gm-open-map" type="button" onClick={enlarge} aria-label="放大肌群图" aria-haspopup="dialog">
+      <AnatomyView lesson={lesson}/>
+      <span>放大肌群图</span>
+    </button>
+    {groups}
+    <dialog className="gm-muscles" ref={dialog} aria-label={name+'训练肌群'} onClick={ev=>{if(ev.target===ev.currentTarget)close()}}>
+      <div>
+        <div className="g-row"><h3>{name} · 肌群</h3><button onClick={close} type="button" aria-label="关闭肌群图">关闭</button></div>
+        <AnatomyView lesson={lesson} focus={focus}/>
+        {lesson.assist&&<div className="gm-focus" role="group" aria-label="肌群高亮">
+          {(['both','primary','secondary'] as const).map((key,i)=>
+            <button key={key} type="button" onClick={()=>setFocus(key)} aria-pressed={focus===key}>{['全部','只看主练','只看辅助'][i]}</button>)}
+        </div>}
+        <div className="gm-legend">{groups}</div>
+        <p>颜色标出大致发力区域，深层肌肉用所在部位表示。</p>
+      </div>
+    </dialog>
   </aside>
 })
 
@@ -29,6 +65,7 @@ function Credits({lesson}:{lesson:Lesson}){
     {slug==='lateral'?<p>分步图来自 <a href="https://bryllim.github.io/workout-guide/exercises/machine-lateral-raise/">Workout Guide</a>，Bryl Lim 与 Everkinetic，按动作顺序循环展示原图。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
       :<p>原版动画与封面由 <a href={'https://sportsreflector.com/animations/'+slug}>SportsReflector</a> 提供，按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 授权。中文说明由本应用编写。</p>}
     <p>肌群图基于 <a href="https://github.com/vulovix/body-muscles">Body Muscles</a>，调整了分组及颜色。<a href={assets+'NOTICE.txt'}>署名</a> · <a href={assets+'Apache-2.0.txt'}>Apache 2.0</a></p>
+    <p><a href={assets+'CREDITS.txt'}>查看全部素材与授权</a></p>
   </details>
 }
 
@@ -111,7 +148,7 @@ export function GymDemo({m}:{m:Machine}){
               onTimeUpdate={ev=>{const v=ev.currentTarget;if(!v.paused)setStep(phaseAt(m.id,v.currentTime))}}/>}
           {(!running||failed||loading)&&<span className="gm-paused">{failed?'重新加载':!running?'▶ 播放':'加载中…'}</span>}
         </div>
-        {!zoom&&<MuscleMap lesson={demo}/>}
+        {!zoom&&<MuscleMap lesson={demo} name={m.name}/>}
       </div>
       {zoom&&<div className="gm-zoom-caption">{demo.steps[step]}</div>}
       <div className="gm-controls">
@@ -129,7 +166,7 @@ export function GymDemo({m}:{m:Machine}){
     </div>
     {failed&&<p role="status">动画暂时无法播放，可点「重试」或先看下面的动作步骤。</p>}
     <div className="gm-subtitle"><h3>{m.id==='cable'?'绳索下压':'动作分解'}</h3><small>{failed?'动作要点':'点任一步定格查看'}</small></div>
-    <div className="gm-steps">
+    <div className={'gm-steps'+(failed?' gm-text-only':'')}>
       {demo.steps.map((cue,i)=><button type="button" key={i} onClick={()=>freeze(i)} aria-pressed={step===i} disabled={failed}>
         <b>{titles[i]}</b><span>{cue}</span>
       </button>)}

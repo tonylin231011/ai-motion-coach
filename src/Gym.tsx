@@ -1,3 +1,5 @@
+import { GymDemo, posterFor } from './GymDemo'
+import { lessons } from './gymLessons'
 import { useEffect, useRef, useState } from 'react'
 import { blank, day, levels, logSet, machines, matches, parseBook, undoSet, validPlan, workout,
   type Machine, type Book, type Entry } from './gymBook'
@@ -8,12 +10,6 @@ const routeId=()=>machines.find(m=>location.hash==='#gym/'+m.id)?.id??''
 function readBook():Book {
   return parseBook(localStorage.getItem(key))
 }
-function Sketch({m}:{m:Machine}){
-  return <svg viewBox="0 0 90 80" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path stroke="#c2c6cd" d={m.frame}/><path stroke="#ff7042" strokeWidth="6" d={m.contact}/>
-  </svg>
-}
-
 async function photo(id:string, value?:Blob|null):Promise<Blob|undefined>{
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{
     const req=indexedDB.open('motion-coach-gym-photos',1)
@@ -41,10 +37,10 @@ function MachinePreview({m,hasPhoto}:{m:Machine;hasPhoto?:boolean}){
       if(!active||!blob)return
       objectUrl=URL.createObjectURL(blob)
       setUrl(objectUrl)
-    }).catch(()=>{ /* The built-in drawing is always available. */ })
+    }).catch(()=>{ /* Fall back to the licensed poster. */ })
     return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl)}
   },[m.id,hasPhoto])
-  return hasPhoto&&url?<img className="g-thumb" src={url} alt=""/>:<Sketch m={m}/>
+  return <img className={hasPhoto&&url?"g-thumb custom":"g-thumb"} src={hasPhoto&&url?url:posterFor(m.id)} loading="lazy" alt=""/>
 }
 
 function MachinePhoto({m,mark}:{m:Machine;mark:(saved:boolean)=>void}){
@@ -115,6 +111,7 @@ function Rest({until,skip}:{until:number;skip:()=>void}){
 export default function Gym(){
   const [book,setBook]=useState<Book|null>(()=>{try{return readBook()}catch{return null}})
   const [id,select]=useState(routeId),[filter,filterBy]=useState('全部'),[query,search]=useState('')
+  const [tab,setTab]=useState<'demo'|'notes'|'sets'>('demo')
   const [error,warn]=useState(''),[locked,lock]=useState(false)
   const [today,setToday]=useState(()=>day(Date.now()))
   const listScroll=useRef(0)
@@ -131,7 +128,7 @@ export default function Gym(){
     }
   },[])
   useEffect(()=>{
-    const navigate=()=>{select(routeId());warn('')}
+    const navigate=()=>{select(routeId());setTab('demo');warn('')}
     window.addEventListener('hashchange',navigate)
     return ()=>window.removeEventListener('hashchange',navigate)
   },[])
@@ -154,6 +151,7 @@ export default function Gym(){
       window.history.back()
       return
     }else window.history.replaceState(null,'','#gym')
+    setTab('demo')
     select(next)
     warn('')
   }
@@ -179,26 +177,31 @@ export default function Gym(){
     const trained=machines.filter(item=>counts[item.id]>0)
     const shown=machines.filter(item=>
       (filter==='全部'||filter===item.area||(filter==='已记录'&&book[item.id])||(filter==='今天'&&trained.includes(item)))&&
-      matches(item,query,book[item.id]?.code))
+      (matches(item,query,book[item.id]?.code)||[lessons[item.id].target,lessons[item.id].location,lessons[item.id].assist].some(label=>label.includes(query.trim()))))
     return <section className="gym">
-      <div className="g-title"><div><small>GYM LOG</small><h2>健身房</h2></div><div>今日 <b>{count}</b> 组</div></div>
-      <div className="g-progress">
-        <div className="g-row"><b>可以独立操作</b><strong>{known} / {machines.length}</strong></div>
-        <div>{machines.map((item,i)=><i key={item.id} className={i<known?'done':''}/>)}</div>
-        <p>{count?'今天已练 '+trained.length+' 台器械 · 点「今天」回看每一组':'上私教课时，选器械记下挡位和教练提醒。'}</p>
+      <div className="g-title"><div><small>GYM LIBRARY</small><h2>器械图鉴</h2></div>
+        <div><b>{known}</b> / {machines.length}<small>可独立操作</small></div>
       </div>
       <input type="search" aria-label="搜索器械" placeholder="搜中文名、英文铭牌、肌群或编号" value={query} onChange={ev=>search(ev.target.value)}/>
       <div className="g-chips">{['全部','已记录','今天',...new Set(machines.map(item=>item.area))].map(x=>
         <button key={x} aria-pressed={filter===x} onClick={()=>filterBy(x)}>{x}</button>)}</div>
-      <small>仅存此浏览器，照片和记录不参与云同步或导出。</small>
+      <div className="g-count"><b>{filter==='全部'?'全部器械':filter} · {shown.length}</b><small>{count?'今日 '+count+' 组':'点开看动作和肌群'}</small></div>
       <div className="g-list">{shown.map(item=>{
         const saved=book[item.id]
         const n=counts[item.id]
         return <button key={item.id} onClick={()=>open(item.id)}>
-          <MachinePreview m={item} hasPhoto={saved?.hasPhoto}/><span><b>{item.name}</b><small>{saved?.code||item.plate}</small></span>
-          <small>{n?'今日 '+n+' 组':saved?levels[saved.level]:item.area}</small><Icon name="arrow"/>
+          <div className="g-cover">
+            <MachinePreview m={item} hasPhoto={saved?.hasPhoto}/>
+            <span className="g-area">{n?'今日 '+n+' 组':item.area}</span>
+            <span className="g-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span>
+          </div>
+          <div className="g-name"><b>{item.name}</b><small>{saved?.code||item.plate}</small>
+            <span>{item.id==='cable'?'绳索下压 · ':''}{lessons[item.id].target}</span>
+            {saved&&saved.level>0&&<small className="g-known">{levels[saved.level]}</small>}
+          </div>
         </button>
       })}</div>
+      <p className="g-privacy">照片、笔记和组记录仅存此浏览器，不参与云同步或导出。</p>
       {!shown.length&&<p>{!query&&filter==='今天'?'今天还没记组。':!query&&filter==='已记录'?'拍张照片或记下挡位后，器械会出现在这里。':'没有匹配的器械。'}<button onClick={()=>{filterBy('全部');search('')}}>查看全部</button></p>}
     </section>
   }
@@ -211,19 +214,37 @@ export default function Gym(){
         const value=numeric?ev.target.value.trim():ev.target.value
         update(k==='weight'||k==='reps'?{weight,reps,editing:true,[k]:value}:{[k]:value})
       }}/></label>
-  return <section className="gym">
-    <div className="g-row"><button onClick={()=>open('')}>‹ 器械图鉴</button><small>自动保存 · 仅本机</small></div>
-    <div className="g-intro"><Sketch m={m}/><div><small>{m.plate}</small><h2>{m.name}</h2><p>{m.area} · {m.muscle}</p></div></div>
-    {(e.code||e.seat||e.start)&&<div className="g-recall">
-      {e.code&&<b>{e.code}</b>}
-      {e.seat&&<p>座椅 / 靠背　{e.seat}</p>}
-      {e.start&&<p>起始位 / 限位　{e.start}</p>}
-    </div>}
-    <div className="g-row g-jump"><button onClick={()=>document.getElementById('gym-profile')?.scrollIntoView()}>私教笔记</button>
-      <button className="g-main" onClick={()=>document.getElementById('gym-log')?.scrollIntoView()}>记录训练 ↓</button></div>
+  const switchTab=(value:typeof tab)=>{
+    setTab(value)
+    warn('')
+    window.scrollTo(0,0)
+  }
+  const stepper=(k:'weight'|'reps',label:string,delta:number)=>{
+    const adjust=(sign:number)=>{
+      const n=Number((k==='weight'?weight:reps).replace(/[,，。]/,'.'))||0
+      const value=Math.max(k==='weight'?0:1,Math.min(k==='weight'?2000:999,n+delta*sign))
+      update({weight,reps,editing:true,[k]:String(Number(value.toFixed(2)))})
+    }
+    return <div className="g-stepper">
+      <button type="button" aria-label={'减少'+label} onClick={()=>adjust(-1)}>−</button>
+      {field(k,label,'—',true)}
+      <button type="button" aria-label={'增加'+label} onClick={()=>adjust(1)}>＋</button>
+    </div>
+  }
+  return <section className="gym gym-detail">
+    <div className="g-detail-title">
+      <button className="g-back" onClick={()=>open('')} aria-label="返回器械图鉴"><Icon name="arrow"/></button>
+      <div><h2>{m.name}</h2><small>{m.plate}</small></div>
+      <span>{m.area}</span>
+    </div>
+    <div className="g-tabs" aria-label="器械功能">
+      <button aria-pressed={tab==='demo'} onClick={()=>switchTab('demo')}>动作演示</button>
+      <button aria-pressed={tab==='notes'} onClick={()=>switchTab('notes')}>私教笔记</button>
+      <button aria-pressed={tab==='sets'} onClick={()=>switchTab('sets')}>记录训练{current.length?' · '+current.length:''}</button>
+    </div>
     {error&&<div role="alert">{error}</div>}
-    <article><h3>怎么练</h3><p>{m.look}</p><p><b>01　调节</b>{m.setup}</p><p><b>02　动作</b>{m.cue}</p>
-      <small>机型有差异，首次请教练示范。出现疼痛请停止。</small></article>
+    {tab==='demo'&&<GymDemo key={m.id} m={m}/>}
+    {tab==='notes'&&<>
     <article id="gym-profile"><h3>我的器械档案</h3>
       <MachinePhoto key={m.id} m={m} mark={hasPhoto=>update({hasPhoto})}/>
       {field('code','编号 / 品牌型号','例 A03 · 靠窗第二台')}
@@ -231,10 +252,25 @@ export default function Gym(){
       <label>私教笔记<textarea value={e.notes} rows={3} maxLength={1500} placeholder="教练怎么调整？下次注意什么？" onChange={ev=>update({notes:ev.target.value})}/></label>
       <label>掌握程度<select value={e.level} onChange={ev=>update({level:+ev.target.value})}>{levels.map((l,i)=><option key={l} value={i}>{l}</option>)}</select></label>
     </article>
+      <p className="g-privacy">自动保存到此浏览器，照片和笔记不上传。</p>
+      <button className="g-main g-wide" onClick={()=>switchTab('sets')}>去记录训练</button>
+    </>}
+    {tab==='sets'&&<>
+    {(e.code||e.seat||e.start)&&<div className="g-recall">
+      {e.code&&<b>{e.code}</b>}
+      {e.seat&&<p>座椅 / 靠背　{e.seat}</p>}
+      {e.start&&<p>起始位 / 限位　{e.start}</p>}
+    </div>}
+    {e.notes&&<details className="g-note-summary"><summary>查看私教笔记</summary><p>{e.notes}</p></details>}
     <article id="gym-log"><h3>今天已完成 {current.length} 组{validPlan(e.sets)&&e.sets?' / 计划 '+Number(e.sets)+' 组':''}</h3>
       <p>{last?'上次第 '+(current.length+1)+' 组 · '+last.kg+' kg × '+last.reps+' 次':previous.length?'上次共 '+previous.length+' 组':'按教练建议填写，每组可修改。'}</p>
-      <div className="g-grid">{field('weight',id==='assist'?'辅助重量 kg':'训练重量 kg','例 12.5',true)}{field('reps','本组次数','例 12',true)}
-      {field('sets','计划组数','可选',true)}{field('rest','休息秒数','0 不计时',true)}</div>
+      {stepper('weight',id==='assist'?'辅助重量 kg':'训练重量 kg',2.5)}
+      {stepper('reps','本组次数',1)}
+      <div className="g-quick">{[6,8,10,12,15].map(n=><button key={n} aria-pressed={Number(reps)===n} onClick={()=>update({weight,reps:String(n),editing:true})}>{n} 次</button>)}</div>
+      <details className="g-plan">
+        <summary>调整计划 · {validPlan(e.sets)&&e.sets?e.sets+' 组':'不限组数'} · 休息 {e.rest||'—'} 秒</summary>
+        <div className="g-grid">{field('sets','计划组数','可选',true)}{field('rest','休息秒数','0 不计时',true)}</div>
+      </details>
       {e.until>0&&current.length>0&&<Rest key={e.until} until={e.until} skip={()=>update({until:0})}/>}
       <button className="g-main" disabled={locked} onClick={()=>{
         if(update(entry=>logSet(entry,Date.now())))lock(true)
@@ -248,5 +284,7 @@ export default function Gym(){
         {logs.map((log,i)=><p key={log.at} className="g-row"><span>第 {i+1} 组</span><strong>{log.kg} kg × {log.reps} 次</strong></p>)}
       </details>)}
     </article>
+    <p className="g-privacy">按本机日期记录，组记录不参与云同步或导出。</p>
+    </>}
   </section>
 }

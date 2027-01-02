@@ -1,3 +1,4 @@
+import Journal from './Journal'
 import Gym from './Gym'
 import wall_sitPhoto from './athletes/wall_sit.webp'
 import plankPhoto from './athletes/plank.webp'
@@ -39,10 +40,11 @@ function syncDisplay(text:string){
   return {label:'',kind:text.startsWith('云端已同步')?'ok':'local',retry:false}
 }
 function localGoal(){try{return Math.max(1,Math.min(7,Number(localStorage.getItem('motion-coach.week-goal.v2'))||5))}catch{return 5}}
+const reading=()=>location.hash==='#journal'||location.hash.startsWith('#journal/')
 const gymRoute=()=>location.hash==='#gym'||location.hash.startsWith('#gym/')
 export default function CoachAppV2(){
   const [history,setHistory]=useState(readHistory),[exercise,setExercise]=useState<Exercise>('squat')
-  const [page,setPage]=useState<'train'|'gym'|'history'|'settings'>(gymRoute()?'gym':'train'),[planOverride,setPlanOverride]=useState<TrainingPlan|null>(null)
+  const [page,setPage]=useState<'train'|'journal'|'gym'|'history'|'settings'>(reading()?'journal':gymRoute()?'gym':'train'),[planOverride,setPlanOverride]=useState<TrainingPlan|null>(null)
   const [pending,setPending]=useState<WorkoutDraft|null>(readDraft),[summary,setSummary]=useState<WorkoutDraft|null>(null),[summarySaved,setSummarySaved]=useState(false)
   const [saveError,setSaveError]=useState(''),[notice,setNotice]=useState(''),[syncStatus,setSyncStatus]=useState('准备同步'),[weeklyTarget,setWeeklyTarget]=useState(localGoal)
   const syncArea=useRef<HTMLDivElement>(null),saving=useRef(false)
@@ -51,12 +53,14 @@ export default function CoachAppV2(){
   const coach=useWorkout((draft,finished)=>{setPending(draft);if(finished){setSummary(draft);setSummarySaved(false);setSaveError('');window.scrollTo(0,0)}})
   const view=coach.view,running=!!view&&view.stage!=='summary',timed=isTimedExercise(exercise),sync=syncDisplay(syncStatus)
   useEffect(()=>{
+    if(page==='journal'&&!reading())window.history.replaceState(null,'','#journal')
     if(page==='gym'&&!gymRoute())window.history.replaceState(null,'','#gym')
-    if(page!=='gym'&&gymRoute())window.history.replaceState(null,'',location.pathname+location.search)
+    if(page!=='gym'&&page!=='journal'&&(gymRoute()||reading()))window.history.replaceState(null,'',location.pathname+location.search)
     const navigate=()=>{
       if(running||summary||coach.loading)return
-      if(gymRoute())setPage('gym')
-      else if(page==='gym')setPage('train')
+      if(reading())setPage('journal')
+      else if(gymRoute())setPage('gym')
+      else if(page==='gym'||page==='journal')setPage('train')
     }
     window.addEventListener('hashchange',navigate)
     return ()=>window.removeEventListener('hashchange',navigate)
@@ -108,6 +112,7 @@ export default function CoachAppV2(){
       {notice&&<p className="notice" role="status">{notice}</p>}
     </section>
     {summary&&<WorkoutSummary draft={summary} history={history} saved={summarySaved} onSave={save} onDone={()=>{setSummary(null);coach.clear();setPage('history')}} error={saveError||coach.error}/>}
+    {page==='journal'&&!running&&!summary&&<Journal/>}
     {page==='gym'&&!running&&!summary&&<Gym/>}
     {page==='history'&&!running&&!summary&&<TrainingHistory sessions={history} onSelect={openHistory} weeklyTarget={weeklyTarget}/>}
     <section className="training-page" hidden={page!=='train'||!!summary} aria-label="训练">
@@ -153,6 +158,6 @@ export default function CoachAppV2(){
         {running&&coach.error&&<p className="error" role="alert">{coach.error}</p>}
       </div>
     </section>
-    {!running&&!summary&&<>{page!=='gym'&&<p className="privacy-footer">画面仅在本机识别，不会上传</p>}<nav className="bottom-nav" aria-label="主导航">{(['train','gym','history','settings'] as const).map(item=><button key={item} disabled={coach.loading} aria-current={page===item?'page':undefined} onClick={()=>{setPage(item);window.scrollTo(0,0)}}><Icon name={item}/><span>{item==='train'?'训练':item==='gym'?'健身房':item==='history'?'记录':'设置'}</span></button>)}</nav></>}
+    {!running&&!summary&&<>{page!=='gym'&&page!=='journal'&&<p className="privacy-footer">画面仅在本机识别，不会上传</p>}<nav className="bottom-nav" aria-label="主导航">{(['train','gym','journal','history','settings'] as const).map(item=><button key={item} disabled={coach.loading} aria-current={page===item?'page':undefined} onClick={()=>{setPage(item);window.scrollTo(0,0)}}><Icon name={item}/><span>{item==='train'?'训练':item==='gym'?'健身房':item==='journal'?'杂志':item==='history'?'记录':'设置'}</span></button>)}</nav></>}
   </main>
 }
